@@ -140,6 +140,38 @@ const seq = sid => table.loadHands(db, sid).map(h => h.r).join('');
   let undoErr = null; try { table.undo(db, 's1'); } catch (e) { undoErr = e; }
   assert(undoErr && undoErr.status === 409, 'Desfazer manual não apaga mão da coleta');
 
+  console.log('Colocar tudo');
+  db.prepare("INSERT INTO sessions (id, label, created_by, created_at) VALUES ('s-ct', 'Mesa CT', 'igor', 'x')").run();
+  db.prepare("INSERT INTO ingest_tables (external_table_id, provider, session_id, created_at) VALUES ('pp-ct', 'Pragmatic Play', 's-ct', 'x')").run();
+  const ct = (id, res) => Object.assign(H(id, res), { external_table_id: 'pp-ct' });
+  // O coletor ligou com a mesa já andando: coletou só as 3 últimas mãos (com cartas).
+  for (const [id, res] of [['c4', 'P'], ['c5', 'B'], ['c6', 'B']]) await call('POST', '/api/ingest/hand', ct(id, res));
+  const sinaisAntes = db.prepare("SELECT COUNT(*) c FROM signals_log WHERE session_id = 's-ct'").get().c;
+  // Admin clica em "Colocar tudo": o pedido vai na resposta da saúde.
+  const adm = await (await fetch(base + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: 'admin', pass: 'mota7' }) })).json();
+  r = await (await fetch(base + '/api/admin/ingest', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + adm.token }, body: JSON.stringify({ external_table_id: 'pp-ct', comando: 'colocar_tudo' }) })).json();
+  assert(r.pedido === true, 'admin pede "colocar tudo"');
+  r = await call('POST', '/api/ingest/health', { table_id: 'pp-ct', conexao: 'ok' });
+  assert(r.body.comandos.length === 1 && r.body.comandos[0] === 'colocar_tudo', 'o pedido chega ao coletor na resposta da saúde');
+  r = await call('POST', '/api/ingest/health', { table_id: 'pp-ct', conexao: 'ok' });
+  assert(r.body.comandos.length === 0, 'o pedido é entregue uma vez só');
+  // O coletor manda o caminho da mesa naquele momento: B T P P B B (as 3 últimas são as que o site já tem).
+  const roadCT = ['B', 'T', 'P', 'P', 'B', 'B'].map(x => ({ result: x }));
+  r = await call('POST', '/api/ingest/batch', { table_id: 'pp-ct', modo: 'colocar_tudo', hands: roadCT });
+  assert(r.status === 200 && r.body.created === 3 && r.body.kept === 3, 'entram só as 3 mãos do começo');
+  assert(seq('s-ct') === 'BTPPBB', 'o começo entra ANTES das mãos coletadas ao vivo');
+  const vivas = table.loadHands(db, 's-ct').filter(h => h.round_id);
+  assert(vivas.length === 3 && vivas.every(h => h.cards_banker), 'as mãos ao vivo continuam com cartas e round_id');
+  assert(db.prepare("SELECT COUNT(*) c FROM signals_log WHERE session_id = 's-ct'").get().c === sinaisAntes, 'nenhuma avaliação de sinal inventada para as mãos repostas');
+  r = await call('POST', '/api/ingest/batch', { table_id: 'pp-ct', modo: 'colocar_tudo', hands: roadCT });
+  assert(r.status === 200 && r.body.created === 0 && seq('s-ct') === 'BTPPBB', 'clicar de novo não duplica nada');
+  r = await call('POST', '/api/ingest/hand', ct('c7', 'P'));
+  assert(r.body.created && seq('s-ct') === 'BTPPBBP', 'a coleta ao vivo continua depois');
+  r = await call('POST', '/api/ingest/hand', ct('c5', 'B'));
+  assert(r.body.created === false, 'reenvio de rodada regravada continua idempotente');
+  r = await call('POST', '/api/ingest/batch', { table_id: 'pp-ct', modo: 'colocar_tudo', hands: ['P', 'P', 'B'].map(x => ({ result: x })) });
+  assert(r.status === 409 && seq('s-ct') === 'BTPPBBP', 'caminho que não termina com as mãos do site: 409, nada muda');
+
   console.log('Mesa nova ligada sozinha');
   require('../src/ingest').configure({ autoUser: 'igor' });
   db.prepare("INSERT INTO sessions (id, label, created_by, created_at) VALUES ('s-igor', 'Speed Baccarat 2', 'igor', 'x')").run();

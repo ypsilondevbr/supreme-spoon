@@ -127,6 +127,7 @@ function insertHand(db, sessionId, n, r, shoeId, real, m) {
 //     chamador na mesma transação): a nova linha herda o sapato da original,
 //     ocupa o lugar dela na sequência e a avaliação do sinal é refeita — não
 //     nasce avaliação nova, porque o sinal pendente é o da PRÓXIMA mão.
+// opts.semSinal: não cria avaliação de sinal (mãos repostas depois do fato).
 // Nunca renumera: n novo é sempre MAX(n)+1.
 function applyNewHand(db, sessionId, rawResult, opts = {}) {
   const r = norm(rawResult);
@@ -157,7 +158,9 @@ function applyNewHand(db, sessionId, rawResult, opts = {}) {
     }
 
     const hands = loadHands(db, sessionId);
-    if (hands.length) {
+    // opts.semSinal: mão reposta depois do fato (colocar tudo / backfill). O
+    // bot não deu sinal para ela na hora, então nenhuma avaliação é criada.
+    if (hands.length && !opts.semSinal) {
       const d = signalFor(db, sessionId, meta, hands);
       const cs = d.classic.side;
       db.prepare(`INSERT INTO signals_log (session_id, hand_n, signal, conf, conf_label, reason, contrib_json, real_result, status, ts,
@@ -401,6 +404,6 @@ function migrate(db) {
 
 module.exports = {
   HttpError, norm, nowIso, migrate, loadSessionMeta, loadHands,
-  applyNewHand, completedOfRound, reevaluate, prevActivePos, currentShoeHands, tx, undo, newShoe, dealerChanged, shuffled, clearTable, loadDemo, applySequence,
+  applyNewHand, insertHand, nextN, completedOfRound, reevaluate, prevActivePos, currentShoeHands, tx, undo, newShoe, dealerChanged, shuffled, clearTable, loadDemo, applySequence,
   fullState, sessionLogs, sessionRates, generateReport, randomness, buildRoad, DEMO_SEQUENCE
 };

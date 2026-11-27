@@ -181,6 +181,7 @@ function aplicarLote(db, body) {
   if (!lista || !lista.length) throw new HttpError(400, 'Envie um array de mãos');
   if (lista.length > MAX_LOTE) throw new HttpError(400, `Máximo de ${MAX_LOTE} mãos por lote`);
   const extPadrao = body && !Array.isArray(body) ? text(first(body.external_table_id, body.table_id), 120) : null;
+  if (body && body.modo === 'colocar_tudo') return colocarTudo(db, extPadrao, text(body.table_name, 60), lista);
   const itens = lista.map(lerMao);
   const semRodada = itens.filter(h => !h.meta.round_id).length;
   if (semRodada && semRodada !== itens.length) throw new HttpError(400, 'Não misture mãos com e sem round_id no mesmo lote');
@@ -203,7 +204,7 @@ function aplicarLote(db, body) {
       }
       fila.forEach((h, i) => {
         try {
-          const out = table.applyNewHand(db, sessionId, h.result, { meta: h.meta });
+          const out = table.applyNewHand(db, sessionId, h.result, { meta: h.meta, semSinal: !!semRodada });
           if (out.created) created++; else skipped++;
         } catch (e) { if (e.conflict) conflito = { index: i, round_id: h.meta.round_id }; throw e; }
       });
@@ -217,6 +218,69 @@ function aplicarLote(db, body) {
   if (created) CFG.onChange(sessionId, 'hand');
   return ok({ created, skipped });
 }
+
+// ------------------------------------------------------------ colocar tudo
+// Pedido do administrador (botão "Colocar tudo"): o coletor manda o caminho
+// do sapato atual da mesa, como estava no momento do clique. O site já tem as
+// mãos coletadas ao vivo desde que o coletor ligou — que são o FIM desse
+// caminho. As que faltam são as do começo, e precisam entrar ANTES delas.
+//
+// Sem renumerar nada: as mãos ao vivo do sapato atual viram 'corrected'
+// (saem da sequência, mas ficam gravadas) e são regravadas, com cartas e
+// round_id, logo depois das mãos do começo. Nenhuma avaliação de sinal nova é
+// criada (o bot não sinalizou essas mãos na hora).
+const pendentes = new Map();     // external_table_id -> Set(comandos)
+
+function pedirComando(ext, comando) {
+  if (!pendentes.has(ext)) pendentes.set(ext, new Set());
+  pendentes.get(ext).add(comando);
+}
+
+function colocarTudo(db, ext0, nome, lista) {
+  const { ext, sessionId } = sessaoDe(db, ext0, nome);
+  const road = lista.map(x => table.norm(x && typeof x === 'object' ? x.result : x));
+  if (!road.length || road.some(r => !r)) throw new HttpError(400, 'Caminho da mesa vazio ou inválido');
+  let out;
+  table.tx(db, () => {
+    const meta = table.loadSessionMeta(db, sessionId);
+    const atuais = table.currentShoeHands(table.loadHands(db, sessionId), meta);
+    const ladosSite = atuais.filter(h => h.r !== 'T').map(h => h.r);
+    const ladosRoad = road.filter(r => r !== 'T');
+    // As mãos do site precisam ser o fim do caminho da mesa.
+    const k = ladosSite.length;
+    const fim = ladosRoad.slice(ladosRoad.length - k);
+    if (k > ladosRoad.length || fim.join('') !== ladosSite.join('')) {
+      out = { status: 409, body: { ok: false, desalinhado: true, error: 'O caminho da mesa não termina com as mãos que o site já tem' } };
+      return;
+    }
+    if (ladosRoad.length === k) { out = ok({ created: 0, skipped: atuais.length }); return; }
+    // Até onde vai o começo: a posição no road da primeira mão (B/P) que o site já tem.
+    let corte = road.length;
+    if (k) { let vistos = 0; for (let i = 0; i < road.length; i++) if (road[i] !== 'T' && ++vistos === ladosRoad.length - k + 1) { corte = i; break; } }
+    const comeco = road.slice(0, corte);
+    // Empates que o site já tem antes da primeira mão (B/P) dele não se repetem.
+    let empatesSite = 0;
+    for (const h of atuais) { if (h.r !== 'T') break; empatesSite++; }
+    while (empatesSite-- > 0 && comeco.length && comeco[comeco.length - 1] === 'T') comeco.pop();
+    const marca = 'colocar_tudo ' + nowIso();
+    for (const h of atuais) db.prepare("UPDATE hands SET status = 'corrected', source_reference = ? WHERE id = ?").run(marca, h.id);
+    for (const r of comeco) table.applyNewHand(db, sessionId, r, { semSinal: true, meta: { source: 'colocar_tudo', observed_at: nowIso() } });
+    for (const h of atuais) {
+      const n = table.nextN(db, sessionId);
+      table.insertHand(db, sessionId, n, h.r, meta.shoe_id, h.learned, {
+        round_id: h.round_id, cards_banker: parseJson(h.cards_banker), cards_player: parseJson(h.cards_player),
+        total_banker: h.total_banker, total_player: h.total_player, third_card_banker: h.third_card_banker,
+        third_card_player: h.third_card_player, observed_at: h.observed_at, result_at: h.result_at,
+        source: h.source, source_reference: 'regravada por colocar_tudo'
+      });
+    }
+    out = ok({ created: comeco.length, kept: atuais.length });
+  });
+  evento(db, ext, out.status === 200 ? 'colocar_tudo' : 'colocar_tudo_falhou', out.body);
+  if (out.status === 200 && out.body.created) CFG.onChange(sessionId, 'hand');
+  return out;
+}
+function parseJson(v) { if (!v) return null; try { return JSON.parse(v); } catch (e) { return null; } }
 
 // Compara o road recebido (B/P/T) com o sapato vigente do site, só pelos
 // lados (B/P): o bigRoad nem sempre traz os empates como casas próprias.
@@ -322,9 +386,13 @@ function registrarSaude(db, body) {
     JSON.stringify(ausentes), nowIso());
   if (antes && antes.conexao !== text(b.conexao, 30)) evento(db, ext, 'conexao', { de: antes.conexao, para: text(b.conexao, 30) });
   if (antes && n(b.lacunas) > antes.lacunas) evento(db, ext, 'lacuna', { total: n(b.lacunas) });
+  if (b.aviso) evento(db, ext, 'aviso_coletor', { aviso: text(b.aviso, 300) });
   const map = db.prepare('SELECT session_id FROM ingest_tables WHERE external_table_id = ?').get(ext);
   if (map) CFG.onChange(map.session_id, 'status');
-  return ok({});
+  // Comandos pedidos no admin vão na resposta da saúde (o coletor pergunta a cada 5 s).
+  const comandos = pendentes.has(ext) ? [...pendentes.get(ext)] : [];
+  pendentes.delete(ext);
+  return ok({ comandos });
 }
 
 // Situação da coleta de uma mesa do site (para a tela da mesa).
@@ -372,6 +440,7 @@ function painelAdmin(db) {
   const eventos = db.prepare('SELECT * FROM ingest_events ORDER BY id DESC LIMIT 60').all();
   return {
     ligada: !!CFG.token && CFG.token.length >= MIN_TOKEN,
+    pendentes: Object.fromEntries([...pendentes.entries()].map(([k, v]) => [k, [...v]])),
     mapeamento: estadoColeta(db).body.tables.concat(db.prepare('SELECT * FROM ingest_tables WHERE enabled = 0').all()),
     mesas, eventos
   };
@@ -380,6 +449,13 @@ function salvarMapeamento(db, body) {
   const b = body || {};
   const ext = text(b.external_table_id, 120);
   if (!ext || !/^[\w.:-]+$/.test(ext)) throw new HttpError(400, 'external_table_id inválido (letras, números, . : _ -)');
+  if (b.comando === 'colocar_tudo') {
+    const row = db.prepare('SELECT enabled FROM ingest_tables WHERE external_table_id = ?').get(ext);
+    if (!row || !row.enabled) throw new HttpError(400, 'Mesa não ligada à coleta');
+    pedirComando(ext, 'colocar_tudo');
+    evento(db, ext, 'colocar_tudo_pedido', null);
+    return { ok: true, pedido: true };
+  }
   if (b.remove) { db.prepare('DELETE FROM ingest_tables WHERE external_table_id = ?').run(ext); return { ok: true }; }
   const sid = text(b.session_id, 80);
   if (!sid || !db.prepare('SELECT 1 FROM sessions WHERE id = ?').get(sid)) throw new HttpError(400, 'Mesa do site não encontrada');

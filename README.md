@@ -52,7 +52,7 @@ Backtest (`npm run backtest`): num sapato honesto o bot aposta ~3 vezes por sapa
 Rotas em `/api/ingest/*`, autenticadas pelo header `X-Ingest-Key` (= `INGEST_TOKEN`). Sem `INGEST_TOKEN`, respondem 503.
 Cartas, totais, rodada e horários ficam gravados em `hands`; o bot continua lendo só B/P/T.
 Mão corrigida ocupa o lugar da original (mesmo `round_id`, `correction_of` → original); mão cancelada sai da sequência; nenhum `n` é renumerado.
-Mãos sem `round_id` só pelo `/batch` (backfill do bigRoad), alinhadas contra o sapato atual — reenviar não duplica.
+A coleta grava só as rodadas a partir de quando o coletor liga. **Colocar tudo** (admin → Coleta automática) pede ao coletor o caminho do sapato atual e o site completa o começo, antes das mãos ao vivo, sem duplicar e sem criar avaliações de sinal para mãos passadas (`/batch` com `modo: "colocar_tudo"`; o pedido chega ao coletor na resposta de `/health`).
 A tela da mesa recebe as mãos por stream (`/api/sessions/:id/stream`, bilhete de 2 min) e cai para polling de 3 s se o stream falhar.
 Mesa real nova é ligada sozinha na primeira mão (dono: `INGEST_AUTO_USER`, padrão `admin`); o vínculo também pode ser feito em **Administração → Coleta automática**.
 

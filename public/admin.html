@@ -69,7 +69,7 @@
   <div class="pane" id="p-ingest">
     <div class="card">
       <div class="card-head"><h2>Coleta automática</h2><span class="pill" id="ingOn">—</span></div>
-      <p class="muted" style="margin-top:0;font-size:.86rem">Liga a mesa real do provedor (o <code>table_id</code> que o coletor envia) a uma mesa do site. As mãos chegam por <code>/api/ingest/*</code> com o header <code>X-Ingest-Key</code>.</p>
+      <p class="muted" style="margin-top:0;font-size:.86rem">A coleta grava só as rodadas a partir do momento em que o coletor liga. <b>Colocar tudo</b> traz, de uma vez, as mãos do sapato atual que vieram antes — exatamente como a mesa está no momento do clique. A mesa real é ligada sozinha na primeira mão; aqui dá para ligar à mão, desligar ou remover.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:14px">
         <label class="field" style="flex:1 1 180px"><span>table_id do coletor</span><input id="ingExt" placeholder="ex.: 1001" autocomplete="off"></label>
         <label class="field" style="flex:2 1 240px"><span>Mesa do site</span><select id="ingSess"></select></label>
@@ -124,14 +124,28 @@
         + (st.lacunas ? ' · <span class="pill pill-warn">' + st.lacunas + ' lacuna(s)</span>' : '');
       return '<tr><td><b>' + e(t.external_table_id) + '</b>' + (t.enabled ? '' : ' <span class="pill">desligada</span>') + '</td><td>' + e(label[t.session_id] || t.session_id) + '</td>'
         + '<td class="num">' + (t.maos == null ? '—' : t.maos) + '</td><td>' + (t.ultima_rodada ? e(t.ultima_rodada.round_id) + ' · ' + t.ultima_rodada.result : '—') + '</td><td>' + saude + '</td>'
-        + '<td style="white-space:nowrap"><button class="btn btn-sm" data-tog="' + e(t.external_table_id) + '" data-sess="' + e(t.session_id) + '" data-en="' + (t.enabled ? 1 : 0) + '">' + (t.enabled ? 'Desligar' : 'Ligar') + '</button> '
+        + '<td style="white-space:nowrap">'
+        + (t.enabled ? '<button class="btn btn-sm btn-primary" data-all="' + e(t.external_table_id) + '"' + ((ING.pendentes[t.external_table_id] || []).length ? ' disabled>Pedido enviado…' : '>Colocar tudo') + '</button> ' : '')
+        + '<button class="btn btn-sm" data-tog="' + e(t.external_table_id) + '" data-sess="' + e(t.session_id) + '" data-en="' + (t.enabled ? 1 : 0) + '">' + (t.enabled ? 'Desligar' : 'Ligar') + '</button> '
         + '<button class="btn btn-sm btn-ghost" data-del="' + e(t.external_table_id) + '">Remover</button></td></tr>';
     }).join('') : '<tr><td colspan="6" class="muted">Nenhuma mesa ligada ainda.</td></tr>';
     $('ingEvents').innerHTML = ING.eventos.length ? ING.eventos.map(function (v) {
-      return '<tr><td class="num">' + App.hhmm(v.em) + '</td><td><b>' + e(v.tipo) + '</b></td><td>' + e(v.external_table_id || '') + '</td><td class="muted" style="font-size:.8rem">' + e((v.dados || '').slice(0, 160)) + '</td></tr>';
+      var NOME = { colocar_tudo: 'colocar tudo: feito', colocar_tudo_pedido: 'colocar tudo: pedido', colocar_tudo_falhou: 'colocar tudo: falhou', aviso_coletor: 'aviso do coletor', mesa_ligada: 'mesa ligada', sapato: 'sapato novo', correcao: 'correção', cancelamento: 'cancelamento', duplicata: 'duplicata', conflito: 'conflito', campos_invalidos: 'cartas inválidas', conexao: 'conexão', lacuna: 'lacuna' };
+      return '<tr><td class="num">' + App.hhmm(v.em) + '</td><td><b>' + e(NOME[v.tipo] || v.tipo) + '</b></td><td>' + e(v.external_table_id || '') + '</td><td class="muted" style="font-size:.8rem">' + e((v.dados || '').slice(0, 160)) + '</td></tr>';
     }).join('') : '<tr><td class="muted">Nada ainda.</td></tr>';
     $('ingRows').querySelectorAll('[data-tog]').forEach(function (b) {
       b.onclick = function () { saveMap({ external_table_id: b.dataset.tog, session_id: b.dataset.sess, enabled: b.dataset.en !== '1' }); };
+    });
+    $('ingRows').querySelectorAll('[data-all]').forEach(function (b) {
+      b.onclick = async function () {
+        if (!confirm('Colocar tudo: o coletor manda o caminho do sapato atual desta mesa, como está agora, e o site grava as mãos que faltam (antes das que já foram coletadas). Nada de sapatos anteriores. Continuar?')) return;
+        try {
+          await App.api('POST', '/api/admin/ingest', { external_table_id: b.dataset.all, comando: 'colocar_tudo' });
+          App.toast('Pedido enviado. O coletor executa em até 5 s.');
+          await loadIngest();
+          var n = 0, t = setInterval(function () { if (++n > 10) clearInterval(t); loadIngest().catch(function () {}); }, 2000);
+        } catch (err) { App.toast(err.message, 'bad'); }
+      };
     });
     $('ingRows').querySelectorAll('[data-del]').forEach(function (b) {
       b.onclick = function () { if (confirm('Remover o vínculo de ' + b.dataset.del + '? As mãos já gravadas ficam.')) saveMap({ external_table_id: b.dataset.del, remove: true }); };
