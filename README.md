@@ -54,7 +54,7 @@ Cartas, totais, rodada e horários ficam gravados em `hands`; o bot continua len
 Mão corrigida ocupa o lugar da original (mesmo `round_id`, `correction_of` → original); mão cancelada sai da sequência; nenhum `n` é renumerado.
 Mãos sem `round_id` só pelo `/batch` (backfill do bigRoad), alinhadas contra o sapato atual — reenviar não duplica.
 A tela da mesa recebe as mãos por stream (`/api/sessions/:id/stream`, bilhete de 2 min) e cai para polling de 3 s se o stream falhar.
-O vínculo mesa real → mesa do site fica em **Administração → Coleta automática**.
+Mesa real nova é ligada sozinha na primeira mão (dono: `INGEST_AUTO_USER`, padrão `admin`); o vínculo também pode ser feito em **Administração → Coleta automática**.
 
 ## Deploy
 

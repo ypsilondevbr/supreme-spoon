@@ -10,7 +10,7 @@ const crypto = require('node:crypto');
 const table = require('./table');
 const { HttpError, nowIso } = table;
 
-let CFG = { token: '', sendJson: null, onChange: () => {} };
+let CFG = { token: '', sendJson: null, onChange: () => {}, autoUser: '' };
 
 // server.js chama uma vez: token (INGEST_TOKEN), sendJson e o aviso de
 // mudança (para o stream da mesa).
@@ -107,15 +107,34 @@ function lerMao(b) {
     source: text(b.source, 60),
     source_reference: text(b.source_reference, 200)
   };
-  return { ext: text(first(b.external_table_id, b.table_id), 120), result: b.result, status: b.status, meta, problemas };
+  return { ext: text(first(b.external_table_id, b.table_id), 120), nome: text(b.table_name, 60), result: b.result, status: b.status, meta, problemas };
 }
 
 // ------------------------------------------------------------ mesa
 // external_table_id → session_id. Sem id: só resolve se houver exatamente uma
 // mesa ativa (o coletor manda /shoe com corpo vazio).
-function sessaoDe(db, ext) {
+// Mesa nova vinda do coletor: com INGEST_AUTO_USER definido, o site liga
+// sozinho. Usa a mesa desse usuário com o mesmo nome (se já existir e não
+// estiver ligada a outra) ou cria uma. Sem INGEST_AUTO_USER → 404 como antes.
+function ligarAutomatico(db, ext, nome) {
+  const user = CFG.autoUser;
+  if (!user || !/^[\w.:-]{1,120}$/.test(ext)) return null;
+  const label = String(nome || 'Speed Baccarat 1').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60) || 'Mesa';
+  let s = db.prepare(`SELECT id FROM sessions WHERE created_by = ? AND label = ?
+    AND id NOT IN (SELECT session_id FROM ingest_tables) ORDER BY created_at DESC LIMIT 1`).get(user, label);
+  if (!s) {
+    s = { id: crypto.randomUUID() };
+    db.prepare('INSERT INTO sessions (id, label, created_by, created_at) VALUES (?, ?, ?, ?)').run(s.id, label, user, nowIso());
+  }
+  db.prepare('INSERT INTO ingest_tables (external_table_id, provider, session_id, enabled, created_at) VALUES (?, ?, ?, 1, ?)')
+    .run(ext, 'Pragmatic Play', s.id, nowIso());
+  evento(db, ext, 'mesa_ligada', { session_id: s.id, label, user });
+  return db.prepare('SELECT * FROM ingest_tables WHERE external_table_id = ?').get(ext);
+}
+
+function sessaoDe(db, ext, nome) {
   if (ext) {
-    const row = db.prepare('SELECT * FROM ingest_tables WHERE external_table_id = ?').get(ext);
+    const row = db.prepare('SELECT * FROM ingest_tables WHERE external_table_id = ?').get(ext) || ligarAutomatico(db, ext, nome);
     if (!row) throw new HttpError(404, `Mesa externa "${ext}" não está mapeada`);
     if (!row.enabled) throw new HttpError(403, `Mesa externa "${ext}" está desativada`);
     if (!db.prepare('SELECT 1 FROM sessions WHERE id = ?').get(row.session_id)) throw new HttpError(404, `Mesa externa "${ext}" aponta para uma mesa que não existe`);
@@ -131,7 +150,7 @@ const ok = (body, status = 200) => ({ status, body: Object.assign({ ok: status <
 // ------------------------------------------------------------ operações
 function aplicarMao(db, body) {
   const h = lerMao(body);
-  const { ext, sessionId } = sessaoDe(db, h.ext);
+  const { ext, sessionId } = sessaoDe(db, h.ext, h.nome);
   if (!h.meta.round_id) throw new HttpError(400, 'round_id é obrigatório (mãos sem rodada só pelo /batch de backfill)');
   // O tracker manda status "corrected" pela rota normal quando vê a rodada
   // repetida com outro resultado. Sem este desvio viraria 409 — e o sink trata
@@ -169,7 +188,7 @@ function aplicarLote(db, body) {
     if (!table.norm(h.result)) throw new HttpError(400, `item ${i}: resultado inválido`);
     if (h.status && h.status !== 'completed') throw new HttpError(400, `item ${i}: o lote aceita só mãos completed`);
   });
-  const { ext, sessionId } = sessaoDe(db, itens[0].ext || extPadrao);
+  const { ext, sessionId } = sessaoDe(db, itens[0].ext || extPadrao, itens[0].nome || (body && body.table_name));
   if (itens.some(h => h.ext && h.ext !== ext)) throw new HttpError(400, 'Um lote é de uma mesa só');
 
   let created = 0, skipped = 0, conflito = null;
@@ -223,7 +242,7 @@ function alinhar(db, sessionId, recebidos) {
 // (mesmo round_id, correction_of = id da original) — tudo numa transação.
 function corrigir(db, body) {
   const h = lerMao(body);
-  const { ext, sessionId } = sessaoDe(db, h.ext);
+  const { ext, sessionId } = sessaoDe(db, h.ext, h.nome);
   // O tracker manda correction_of = round_id; o contrato manda round_id.
   const roundId = text(first(body && body.round_id, body && body.correction_of), 120);
   if (!roundId) throw new HttpError(400, 'round_id é obrigatório');
@@ -253,7 +272,7 @@ function corrigir(db, body) {
 // do bot; a avaliação feita contra ela some.
 function cancelar(db, body) {
   const b = body || {};
-  const { ext, sessionId } = sessaoDe(db, text(first(b.external_table_id, b.table_id), 120));
+  const { ext, sessionId } = sessaoDe(db, text(first(b.external_table_id, b.table_id), 120), text(b.table_name, 60));
   const roundId = text(b.round_id, 120);
   if (!roundId) throw new HttpError(400, 'round_id é obrigatório');
   let mudou = false;
@@ -276,7 +295,7 @@ function cancelar(db, body) {
 // outro (o coletor pode avisar duas vezes — mesa nova e contagem que zerou).
 function trocarSapato(db, body) {
   const b = body || {};
-  const { ext, sessionId } = sessaoDe(db, text(first(b.external_table_id, b.table_id), 120));
+  const { ext, sessionId } = sessaoDe(db, text(first(b.external_table_id, b.table_id), 120), text(b.table_name, 60));
   const meta = table.loadSessionMeta(db, sessionId);
   const vazio = !db.prepare("SELECT 1 FROM hands WHERE session_id = ? AND shoe_id = ? AND status = 'completed' LIMIT 1").get(sessionId, meta.shoe_id);
   if (vazio) return ok({ created: false });

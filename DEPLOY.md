@@ -8,7 +8,7 @@
 ## Coletor
 
 - Defina `INGEST_TOKEN` (16+ caracteres, ex.: `openssl rand -hex 24`) no site e no coletor. Sem ele as rotas de ingestão respondem 503.
-- Em **Administração → Coleta automática**, informe o `table_id` que o coletor envia e escolha a mesa do site.
+- `INGEST_AUTO_USER` (opcional, padrão `admin`): dono das mesas que a coleta liga sozinha. Na primeira mão de uma mesa real nova, o site usa a mesa desse usuário com o mesmo nome ou cria uma. Deixe vazio para exigir o vínculo manual em **Administração → Coleta automática**.
 - Na mesma conta do Railway, o coletor pode usar a rede privada: `SITE_URL=http://<serviço>.railway.internal:<PORT>`.
 
 Node 22.13 ou mais novo. Nenhuma variável de ambiente é obrigatória; `PORT` é definida pelo Railway.

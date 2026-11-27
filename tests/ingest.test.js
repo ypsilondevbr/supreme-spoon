@@ -4,6 +4,7 @@ const fs = require('node:fs'), os = require('node:os'), path = require('node:pat
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bacc-ingest-test-'));
 process.env.DATA_DIR = tmp;
 process.env.INGEST_TOKEN = 'chave-de-teste-123';
+process.env.INGEST_AUTO_USER = '';   // os primeiros testes exigem a mesa ligada à mão
 process.env.PORT = '0';
 
 const { server } = require('../server');
@@ -138,6 +139,17 @@ const seq = sid => table.loadHands(db, sid).map(h => h.r).join('');
   assert(!JSON.stringify(st.pending).includes('AS'), 'o sinal do bot não carrega dado de carta');
   let undoErr = null; try { table.undo(db, 's1'); } catch (e) { undoErr = e; }
   assert(undoErr && undoErr.status === 409, 'Desfazer manual não apaga mão da coleta');
+
+  console.log('Mesa nova ligada sozinha');
+  require('../src/ingest').configure({ autoUser: 'igor' });
+  db.prepare("INSERT INTO sessions (id, label, created_by, created_at) VALUES ('s-igor', 'Speed Baccarat 2', 'igor', 'x')").run();
+  r = await call('POST', '/api/ingest/hand', Object.assign(H('n1', 'B'), { external_table_id: 'pp-sb2', table_name: 'Speed Baccarat 2' }));
+  const auto = db.prepare("SELECT * FROM ingest_tables WHERE external_table_id = 'pp-sb2'").get();
+  assert(r.status === 200 && r.body.created && auto && auto.session_id === 's-igor', 'mesa desconhecida liga sozinha na mesa de mesmo nome do usuário');
+  r = await call('POST', '/api/ingest/hand', Object.assign(H('n2', 'P'), { external_table_id: 'pp-sb3', table_name: 'Speed Baccarat 3' }));
+  const auto3 = db.prepare("SELECT s.created_by, s.label FROM ingest_tables t JOIN sessions s ON s.id = t.session_id WHERE t.external_table_id = 'pp-sb3'").get();
+  assert(r.status === 200 && auto3 && auto3.created_by === 'igor' && auto3.label === 'Speed Baccarat 3', 'sem mesa de mesmo nome, cria uma para o usuário');
+  assert((await call('POST', '/api/ingest/hand', H('n3', 'B', { external_table_id: 'pp-off' }))).status === 403, 'mesa desligada continua desligada');
 
   console.log('Stream');
   const login = await (await fetch(base + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: 'igor', pass: 'sigma123' }) })).json();

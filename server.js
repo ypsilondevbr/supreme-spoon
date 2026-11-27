@@ -20,6 +20,9 @@ const stream = require('./src/stream');
 
 const PORT = process.env.PORT || 8787;
 const INGEST_TOKEN = process.env.INGEST_TOKEN || '';   // chave do coletor (header X-Ingest-Key)
+// Dono das mesas que a coleta liga sozinha (mesa real nova → mesa do site).
+// Vazio desliga: aí a mesa precisa ser ligada em Administração → Coleta.
+const INGEST_AUTO_USER = process.env.INGEST_AUTO_USER == null ? 'admin' : process.env.INGEST_AUTO_USER;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MAX_SESSIONS_PER_USER = 40;
 
@@ -489,7 +492,7 @@ route('GET', '/api/admin/logs/:user', adminOnly(async (req, res, params, query) 
 // ---------- Ingestão (coletor externo) ----------
 // Máquina para máquina, fora de /api/sessions/ (não passa pela guarda de
 // dono). A chave e a validação ficam em src/ingest.js.
-ingest.configure({ token: INGEST_TOKEN, sendJson, onChange: (sid, tipo) => publish(sid, tipo) });
+ingest.configure({ token: INGEST_TOKEN, autoUser: INGEST_AUTO_USER, sendJson, onChange: (sid, tipo) => publish(sid, tipo) });
 function ingestRoute(method, pattern, fn) {
   route(method, pattern, ingest.ingestOnly(async (req, res) => {
     const body = method === 'POST' ? await readBody(req) : null;
