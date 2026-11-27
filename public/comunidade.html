@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comunidade · Baccarat Sinal</title>
+<link rel="stylesheet" href="/assets/theme.css">
+<style>
+  .rank-row { display:grid; grid-template-columns: 34px 34px 1fr auto auto; gap:13px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line-soft); }
+  .rank-row:last-child { border-bottom:none; }
+  .rank-pos { font-family:var(--font-display); font-size:1.15rem; font-weight:600; color:var(--muted); text-align:center; }
+  .rank-row.top .rank-pos { color: var(--gold); }
+  .rank-name { font-weight:600; font-size:.93rem; }
+  .rank-sub { font-size:.76rem; color:var(--muted); }
+  .rank-num { text-align:right; font-variant-numeric:tabular-nums; }
+  .rank-num b { display:block; font-size:.95rem; }
+  .rank-num span { font-size:.72rem; color:var(--muted); }
+
+  .live-card { border:1px solid var(--line); border-radius:var(--r-md); padding:15px 16px; background:var(--surface); }
+  .live-head { display:flex; align-items:center; gap:10px; margin-bottom:11px; }
+  .live-head .who { flex:1; min-width:0; }
+  .live-head .who b { display:block; font-size:.9rem; }
+  .live-head .who span { font-size:.74rem; color:var(--muted); }
+  .live-beads { display:flex; gap:3px; flex-wrap:wrap; margin-top:10px; }
+  .lb { width:19px; height:19px; border-radius:99px; display:grid; place-items:center; font-size:.6rem; font-weight:700; color:#fff; }
+  .lb.b { background:var(--banker); } .lb.p { background:var(--player); } .lb.t { background:var(--tie); }
+  .live-foot { display:flex; justify-content:space-between; font-size:.78rem; color:var(--muted); margin-top:11px; padding-top:10px; border-top:1px solid var(--line-soft); }
+</style>
+</head>
+<body>
+
+<header class="masthead" id="masthead"></header>
+
+<div class="shell">
+  <div style="margin:24px 0 18px">
+    <h1>Comunidade</h1>
+    <p class="muted" style="margin:6px 0 0">Quem está jogando agora e quem mais registrou mãos.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Mesas ao vivo</h2><span class="pill pill-ok"><i class="dot dot-live"></i> <span id="liveCount">0</span> ativas</span></div>
+    <p class="muted" style="margin:-4px 0 16px;font-size:.85rem">
+      Aqui você acompanha as mesas dos outros: os resultados que já saíram e se o sinal deles acertou ou errou.
+      A recomendação para a próxima mão não aparece — essa fica com quem está na mesa.
+    </p>
+    <div class="grid g3" id="liveBox"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Ranking por volume</h2><span class="muted" style="font-size:.8rem">mãos registradas no leitor comum</span></div>
+    <div id="rankBox"></div>
+    <div class="notice" style="margin-top:16px">
+      Volume alto não significa lucro. O ranking mede quantas mãos cada pessoa registrou — é uma medida de quanto a mesa foi acompanhada, não de resultado financeiro.
+    </div>
+  </div>
+</div>
+
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  'use strict';
+  if (!App.requireLogin()) return;
+  App.initTheme();
+  var $ = function (i) { return document.getElementById(i); };
+
+  async function loadRanking() {
+    var d = await App.api('GET', '/api/ranking');
+    var box = $('rankBox');
+    if (!d.ranking.length) { box.innerHTML = '<p class="muted">Ninguém registrou mãos ainda.</p>'; return; }
+    box.innerHTML = d.ranking.map(function (r) {
+      return '<div class="rank-row' + (r.position <= 3 ? ' top' : '') + '">'
+        + '<div class="rank-pos">' + r.position + '</div>'
+        + App.avatarHtml(r)
+        + '<div><div class="rank-name">' + App.escapeHtml(r.displayName)
+        + (r.underReview ? ' <span class="pill pill-warn" style="font-size:.66rem">em análise</span>' : '') + '</div>'
+        + '<div class="rank-sub">última atividade há ' + App.timeAgo(r.lastAt) + '</div></div>'
+        + '<div class="rank-num"><b>' + r.hands.toLocaleString('pt-BR') + '</b><span>mãos</span></div>'
+        + '<div class="rank-num"><b>' + (r.accuracy != null ? App.pct(r.accuracy, 0) : '—') + '</b><span>acerto do sinal</span></div>'
+        + '</div>';
+    }).join('');
+  }
+
+  async function loadLive() {
+    var d = await App.api('GET', '/api/live');
+    var recent = d.tables.filter(function (t) { return Date.now() - new Date(t.updatedAt).getTime() < 3 * 3600 * 1000; });
+    $('liveCount').textContent = recent.length;
+    var box = $('liveBox');
+    if (!recent.length) { box.innerHTML = '<p class="muted" style="grid-column:1/-1">Nenhuma mesa ativa nas últimas três horas.</p>'; return; }
+
+    box.innerHTML = recent.map(function (t) {
+      var st = t.lastStatus === 'ACERTO' ? '<span class="pill pill-ok">último sinal acertou</span>'
+        : t.lastStatus === 'ERRO' ? '<span class="pill pill-bad">último sinal errou</span>'
+        : '<span class="pill">sem sinal</span>';
+      return '<div class="live-card" data-id="' + t.sessionId + '">'
+        + '<div class="live-head">' + App.avatarHtml(t)
+        + '<div class="who"><b>' + App.escapeHtml(t.displayName) + '</b><span>' + App.escapeHtml(t.label || 'Mesa') + '</span></div></div>'
+        + st
+        + '<div class="live-beads" data-beads></div>'
+        + '<div class="live-foot"><span data-score>' + t.hands + ' mãos</span><span>há ' + App.timeAgo(t.updatedAt) + '</span></div>'
+        + '</div>';
+    }).join('');
+
+    recent.forEach(async function (t) {
+      try {
+        var s = await App.api('GET', '/api/live/' + t.sessionId);
+        var card = box.querySelector('[data-id="' + t.sessionId + '"]');
+        if (!card) return;
+        card.querySelector('[data-beads]').innerHTML = s.hands.slice(-24).map(function (r) {
+          return '<div class="lb ' + r.toLowerCase() + '">' + r + '</div>';
+        }).join('');
+        var sc = card.querySelector('[data-score]');
+        if (sc) {
+          sc.textContent = s.score.accuracy != null
+            ? s.score.hits + ' acertos · ' + s.score.misses + ' erros'
+            : 'sem jogadas avaliadas';
+        }
+      } catch (e) {
+        var c = box.querySelector('[data-id="' + t.sessionId + '"]');
+        if (c) c.remove();
+      }
+    });
+  }
+
+  (async function () {
+    await App.mountHeader('/comunidade.html');
+    await Promise.all([loadRanking(), loadLive()]);
+    setInterval(function () { if (!document.hidden) { loadLive(); loadRanking(); } }, 20000);
+  })().catch(function (e) { App.toast(e.message, 'bad'); });
+})();
+</script>
+</body>
+</html>

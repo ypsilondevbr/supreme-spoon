@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mesa · Baccarat Sinal</title>
+<link rel="stylesheet" href="/assets/theme.css">
+<style>
+  /* ------------------------------------------------------------ barra da mesa */
+  .tbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 22px 0 16px; }
+  .tbar h1 { font-family: var(--font-display); font-size: 1.7rem; margin: 0; line-height: 1.1; min-width: 0; overflow-wrap: anywhere; }
+  .tbar .grow { flex: 1 1 auto; }
+  .tbar select { font: inherit; font-size: .85rem; padding: 7px 10px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface); color: var(--ink); max-width: 220px; }
+
+  /* ------------------------------------------------------------ topo: sinal + teclado */
+  .hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+  @media (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); } }
+
+  .sig {
+    --c: #3a332e; --c2: #231f1c;
+    position: relative; overflow: hidden; color: #fff; border-radius: var(--r-xl);
+    padding: 26px 26px 22px; min-height: 300px; display: flex; flex-direction: column;
+    background: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--c) 80%, #fff 8%) 0%, var(--c) 38%, var(--c2) 100%);
+    box-shadow: var(--sh-3); transition: background .5s ease;
+  }
+  .sig.is-B { --c: #9b2335; --c2: #4f0e19; }
+  .sig.is-P { --c: #1f5f8b; --c2: #0c2c43; }
+  .sig.is-watch { --c: #6a5326; --c2: #2c2213; }
+  .sig.is-pause { --c: #4b4f56; --c2: #1d1f23; }
+  .sig::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+    background-image: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1.2px); background-size: 14px 14px;
+    mask-image: linear-gradient(160deg, #000 0%, transparent 70%);
+  }
+  .sig > * { position: relative; }
+  .sig-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .sig-top .eyebrow { color: rgba(255,255,255,.66); margin: 0; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px;
+    font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22); color: #fff;
+  }
+  .chip.gold { background: #f0d79a; color: #3b2a07; border-color: transparent; }
+  .sig-main { display: flex; align-items: center; gap: 22px; margin: 18px 0 14px; flex: 1 1 auto; }
+  .ring { width: 118px; height: 118px; flex: none; position: relative; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 9; }
+  .ring .bg { stroke: rgba(255,255,255,.14); }
+  .ring .fg { stroke: #fff; stroke-linecap: round; transition: stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1); }
+  .ring .val { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
+  .ring .val b { font-family: var(--font-display); font-size: 1.65rem; line-height: 1; display: block; }
+  .ring .val small { font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; opacity: .7; }
+  .sig-word { font-family: var(--font-display); font-size: clamp(2.2rem, 6vw, 3.4rem); font-weight: 700; line-height: 1; letter-spacing: -.01em; }
+  .sig-sub { margin-top: 8px; color: rgba(255,255,255,.8); font-size: .92rem; }
+  .sig-reason { font-size: .88rem; line-height: 1.5; color: rgba(255,255,255,.86); background: rgba(0,0,0,.18); border-radius: var(--r-md); padding: 11px 13px; }
+  .ops { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  .op { border-radius: var(--r-md); background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); padding: 9px 11px; min-width: 0; }
+  .op span { display: block; font-size: .64rem; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.6); }
+  .op b { display: block; font-size: .9rem; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pop { animation: pop .45s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes pop { 0% { transform: scale(.94); opacity: .4; } 100% { transform: none; opacity: 1; } }
+
+  .pad { display: flex; flex-direction: column; gap: 12px; }
+  .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .key {
+    position: relative; border: 0; cursor: pointer; border-radius: var(--r-lg); color: #fff; text-align: left;
+    padding: 16px 16px 14px; min-height: 104px; font: inherit; display: flex; flex-direction: column; justify-content: space-between;
+    box-shadow: var(--sh-2), inset 0 1px 0 rgba(255,255,255,.18); transition: transform .08s ease, filter .15s ease;
+  }
+  .key:active { transform: translateY(1px) scale(.985); }
+  .key:hover { filter: brightness(1.06); }
+  .key:disabled { opacity: .6; cursor: wait; }
+  .key.B { background: linear-gradient(160deg, #a5283b, #6e1422); }
+  .key.P { background: linear-gradient(160deg, #22679a, #123b58); }
+  .key.T { grid-column: span 2; min-height: 60px; flex-direction: row; align-items: center; background: linear-gradient(160deg, #237a5a, #13483a); }
+  .key .nm { font-family: var(--font-display); font-size: 1.45rem; font-weight: 700; }
+  .key.T .nm { font-size: 1.15rem; }
+  .key .ct { font-size: .78rem; opacity: .8; }
+  .key kbd { position: absolute; right: 12px; top: 10px; font: 600 .68rem var(--font-mono); padding: 2px 6px; border-radius: 5px; background: rgba(255,255,255,.18); }
+  .key.T kbd { position: static; margin-left: 10px; }
+  .seqrow { display: flex; gap: 8px; }
+  .seqrow input { flex: 1 1 auto; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+  .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .acts .btn { flex: 1 1 auto; justify-content: center; }
+
+  /* ------------------------------------------------------------ ao vivo */
+  .live { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 99px; font-size: .76rem; font-weight: 600;
+    background: var(--surface); border: 1px solid var(--line); color: var(--ink-2); white-space: nowrap; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .live.on i { background: #1f9d6a; box-shadow: 0 0 0 0 rgba(31,157,106,.55); animation: pulse 1.8s infinite; }
+  .live.late i { background: var(--warn); }
+  .live.off i { background: var(--bad); }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 9px rgba(31,157,106,0); } 100% { box-shadow: 0 0 0 0 rgba(31,157,106,0); } }
+  .feed-note { font-size: .8rem; color: var(--ok); display: flex; align-items: center; gap: 8px; }
+
+  /* ------------------------------------------------------------ última mão */
+  .last { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 18px; align-items: center; }
+  @media (max-width: 640px) { .last { grid-template-columns: 1fr; gap: 12px; } .last .vs { display: none; } }
+  .hs { border-radius: var(--r-lg); padding: 14px 16px; border: 1px solid var(--line); background: var(--surface-2); min-width: 0; transition: box-shadow .3s; }
+  .hs.win.B { box-shadow: 0 0 0 2px var(--banker); background: color-mix(in srgb, var(--banker) 7%, var(--surface)); }
+  .hs.win.P { box-shadow: 0 0 0 2px var(--player); background: color-mix(in srgb, var(--player) 7%, var(--surface)); }
+  .hs-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .hs-h b { font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; }
+  .hs.B .hs-h b { color: var(--banker); } .hs.P .hs-h b { color: var(--player); }
+  .hs-h span { font-family: var(--font-display); font-size: 1.9rem; line-height: 1; }
+  .cards { display: flex; gap: 8px; align-items: center; min-height: 66px; }
+  .pc { width: 46px; height: 64px; border-radius: 7px; background: #fff; border: 1px solid #d9d2c8; box-shadow: 0 2px 6px rgba(0,0,0,.12);
+    position: relative; color: #1c1815; font-family: var(--font-display); flex: none; animation: deal .35s cubic-bezier(.2,1.2,.4,1) both; }
+  .pc.red { color: #b3122e; }
+  .pc .r { position: absolute; left: 6px; top: 4px; font-size: .95rem; font-weight: 700; line-height: 1; }
+  .pc .s { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.55rem; padding-top: 6px; }
+  .pc.third { transform: rotate(90deg); margin: 0 9px; animation-name: deal3; }
+  .pc.unk { background: repeating-linear-gradient(45deg, var(--line) 0 4px, var(--surface-2) 4px 8px); border-style: dashed; }
+  @keyframes deal { from { transform: translateY(-14px) scale(.9); opacity: 0; } }
+  @keyframes deal3 { from { transform: rotate(90deg) translateY(-14px); opacity: 0; } to { transform: rotate(90deg); } }
+  .vs { text-align: center; }
+  .vs .w { font-family: var(--font-display); font-size: 1.3rem; }
+  .vs small { display: block; color: var(--muted); font-size: .74rem; margin-top: 4px; }
+  .shoebar { margin-top: 14px; }
+  .shoebar .t { display: flex; justify-content: space-between; font-size: .78rem; color: var(--muted); margin-bottom: 6px; gap: 8px; flex-wrap: wrap; }
+  .shoebar .b { height: 6px; border-radius: 99px; background: var(--line-soft); overflow: hidden; }
+  .shoebar .b i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--accent)); border-radius: 99px; transition: width .5s; }
+  .bead.new { animation: beadIn .6s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes beadIn { from { transform: scale(.2); } }
+
+  /* ------------------------------------------------------------ bead plate */
+  .roadtabs { margin-left: auto; }
+  .plate { display: grid; grid-template-rows: repeat(6, 24px); grid-auto-flow: column; grid-auto-columns: 24px; gap: 3px; }
+  .plate span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 700 .66rem var(--font-ui); }
+  .plate .B { background: var(--banker); } .plate .P { background: var(--player); } .plate .T { background: var(--tie); }
+
+  /* ------------------------------------------------------------ placar */
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+  @media (max-width: 720px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px; box-shadow: var(--sh-1); min-width: 0; }
+  .tile .l { font-size: .68rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .tile .v { font-family: var(--font-display); font-size: 1.7rem; overflow-wrap: anywhere; margin-top: 4px; line-height: 1.1; }
+  .tile .n { font-size: .78rem; color: var(--muted); margin-top: 3px; }
+  .v.up { color: var(--ok); } .v.down { color: var(--bad); }
+
+  /* ------------------------------------------------------------ road + faixa */
+  .road-wrap { overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+  .road { display: flex; gap: 3px; min-height: 152px; align-items: flex-start; }
+  .road .col { display: grid; grid-template-rows: repeat(6, 22px); gap: 3px; }
+  .road .cell { width: 22px; height: 22px; border-radius: 50%; border: 3px solid; position: relative; box-sizing: border-box; }
+  .road .cell.B { border-color: var(--banker); }
+  .road .cell.P { border-color: var(--player); }
+  .road .cell.t::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 2px; background: var(--tie); transform: rotate(-45deg); }
+  .road .more { font-size: .62rem; font-weight: 700; color: var(--muted); text-align: center; }
+  .road-empty { color: var(--muted); font-size: .88rem; padding: 50px 0; text-align: center; width: 100%; }
+  .strip { display: flex; gap: 5px; flex-wrap: wrap; }
+  .bead { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 700 .7rem var(--font-ui); color: #fff; position: relative; }
+  .bead.B { background: var(--banker); } .bead.P { background: var(--player); } .bead.T { background: var(--tie); }
+  .bead.ok { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ok); }
+  .bead.err { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--bad); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .76rem; color: var(--muted); margin-top: 10px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+
+  /* ------------------------------------------------------------ por dentro */
+  .inside { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+  @media (max-width: 900px) { .inside { grid-template-columns: minmax(0, 1fr); } }
+  .inside .card, .hero .card { margin: 0; }
+  .xp { display: grid; grid-template-columns: minmax(0, 1fr) 46px 64px; gap: 8px; align-items: center; font-size: .84rem; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
+  .xp:last-child { border-bottom: 0; }
+  .xp .lab { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .xp .bar { grid-column: 1 / -1; height: 4px; background: var(--line-soft); border-radius: 99px; overflow: hidden; margin-top: -2px; }
+  .xp .bar i { display: block; height: 100%; background: var(--gold); border-radius: 99px; }
+  .xp .w { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .xp .side { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .gauge { margin: 10px 0 14px; }
+  .gauge .top { display: flex; justify-content: space-between; font-size: .82rem; margin-bottom: 6px; gap: 8px; }
+  .gauge .track { position: relative; height: 8px; border-radius: 99px; background: linear-gradient(90deg, var(--player), var(--line) 40%, var(--line) 60%, var(--banker)); }
+  .gauge .track.rh { background: linear-gradient(90deg, var(--gold), var(--line) 40%, var(--line) 60%, var(--tie)); }
+  .gauge .mk { position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 3px solid var(--ink); transform: translate(-50%, -50%); transition: left .5s ease; }
+  .gauge .ends { display: flex; justify-content: space-between; font-size: .7rem; color: var(--muted); margin-top: 5px; }
+  .gauge .zone { position: absolute; top: -3px; bottom: -3px; left: 30%; right: 30%; border: 1px dashed var(--muted); border-radius: 99px; opacity: .5; }
+
+  /* ------------------------------------------------------------ histórico */
+  details.block { margin-top: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--sh-1); }
+  details.block > summary { cursor: pointer; list-style: none; padding: 15px 18px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  details.block > summary::-webkit-details-marker { display: none; }
+  details.block > summary::after { content: '+'; margin-left: auto; font-size: 1.2rem; color: var(--muted); }
+  details.block[open] > summary::after { content: '–'; }
+  details.block .body { padding: 0 18px 18px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; padding: 2px; gap: 2px; }
+  .seg button { border: 0; background: transparent; font: inherit; font-size: .8rem; padding: 5px 12px; border-radius: 99px; cursor: pointer; color: var(--ink-2); }
+  .seg button.on { background: var(--ink); color: var(--bg); }
+  table.log { width: 100%; border-collapse: collapse; font-size: .82rem; }
+  table.log th { text-align: left; font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  table.log td { padding: 8px 6px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  table.log td.why { color: var(--muted); min-width: 220px; }
+  .st-ACERTO { color: var(--ok); font-weight: 700; } .st-ERRO { color: var(--bad); font-weight: 700; } .st-PUSH, .st-NEUTRO { color: var(--muted); }
+  .inside .kv > b { flex: 0 1 auto; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+  .inside .kv > span { flex: none; margin-right: 12px; }
+  .warnbox { font-size: .8rem; color: var(--muted); line-height: 1.5; margin-top: 16px; padding: 12px 14px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line-soft); }
+  @media (max-width: 560px) {
+    .sig { padding: 20px 18px 18px; min-height: 0; }
+    .ring { width: 92px; height: 92px; }
+    .ring .val b { font-size: 1.3rem; }
+    .ops { grid-template-columns: 1fr; }
+    .op { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+    .op b { margin: 0; }
+    .key { min-height: 88px; }
+    .tbar h1 { font-size: 1.35rem; flex: 1 1 100%; }
+    .tbar .grow { display: none; }
+    .tbar select { flex: 1 1 100%; max-width: none; min-width: 0; order: 5; }
+  }
+  @media (pointer: coarse) { .key kbd, .kbd-hint { display: none; } }
+</style>
+</head>
+<body>
+<header class="masthead" id="masthead"></header>
+
+<main class="shell">
+  <div class="tbar">
+    <h1 id="tableName">Mesa</h1>
+    <span class="pill" id="shoePill">Sapato 01</span>
+    <span class="pill" id="handsPill">0 mãos</span>
+    <span class="live" id="liveChip" hidden><i></i><span id="liveTxt">Coleta</span></span>
+    <span class="grow"></span>
+    <select id="tablePick" aria-label="Trocar de mesa"></select>
+    <button class="btn btn-sm" id="btnNewTable" type="button">Nova mesa</button>
+    <button class="btn btn-sm btn-ghost" id="btnRename" type="button">Renomear</button>
+  </div>
+
+  <section class="hero">
+    <div class="sig is-N" id="sig" aria-live="polite">
+      <div class="sig-top">
+        <p class="eyebrow">Próxima mão</p>
+        <span class="chip" id="sigChip">—</span>
+      </div>
+      <div class="sig-main">
+        <div class="ring" aria-hidden="true">
+          <svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="ringFg" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
+          <div class="val"><div><b id="ringVal">—</b><small>chance</small></div></div>
+        </div>
+        <div style="min-width:0">
+          <div class="sig-word" id="sigWord">Aguardando</div>
+          <div class="sig-sub" id="sigSub">Registre três resultados para a leitura começar.</div>
+        </div>
+      </div>
+      <div class="sig-reason" id="sigReason">O bot lê só esta mesa, partindo das regras do jogo.</div>
+      <div class="ops">
+        <div class="op"><span>Mente</span><b id="opMind">—</b></div>
+        <div class="op"><span>Leitor</span><b id="opReader">—</b></div>
+        <div class="op"><span>Disciplina</span><b id="opDisc">—</b></div>
+      </div>
+    </div>
+
+    <div class="card pad">
+      <div class="card-head"><h3>Registrar resultado</h3><span class="muted kbd-hint" style="font-size:.78rem">teclas B · P · T · ⌫ desfaz</span></div>
+      <div class="feed-note" id="feedNote" hidden>● As mãos chegam sozinhas pela coleta. Os botões ficam para correções manuais.</div>
+      <div class="keys">
+        <button class="key B" id="kB" type="button"><kbd>B</kbd><span class="nm">Banker</span><span class="ct" id="ctB">0 no sapato</span></button>
+        <button class="key P" id="kP" type="button"><kbd>P</kbd><span class="nm">Player</span><span class="ct" id="ctP">0 no sapato</span></button>
+        <button class="key T" id="kT" type="button"><span class="nm">Empate</span><kbd>T</kbd><span class="grow" style="flex:1"></span><span class="ct" id="ctT">0 no sapato</span></button>
+      </div>
+      <div class="seqrow">
+        <input id="seq" placeholder="Várias de uma vez: B P B T…" aria-label="Registrar várias mãos de uma vez" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button class="btn" id="btnSeq" type="button">Adicionar</button>
+      </div>
+      <div class="acts">
+        <button class="btn btn-sm" id="btnUndo" type="button">Desfazer</button>
+        <button class="btn btn-sm" id="btnShoe" type="button">Novo sapato</button>
+        <button class="btn btn-sm" id="btnShuffle" type="button">Embaralhou</button>
+        <button class="btn btn-sm" id="btnDealer" type="button">Dealer trocou</button>
+      </div>
+      <div class="acts">
+        <button class="btn btn-sm btn-ghost" id="btnDemo" type="button">Demonstração</button>
+        <button class="btn btn-sm btn-ghost" id="btnClear" type="button">Limpar mesa</button>
+        <button class="btn btn-sm btn-ghost" id="btnDelete" type="button">Apagar mesa</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="tiles">
+    <div class="tile"><div class="l">Acerto do bot</div><div class="v" id="tRate">—</div><div class="n" id="tRateN">nenhuma aposta ainda</div></div>
+    <div class="tile"><div class="l">Saldo</div><div class="v" id="tUnits">0</div><div class="n">unidades · Banker paga 0,95</div></div>
+    <div class="tile"><div class="l">Sinais fortes</div><div class="v" id="tForte">—</div><div class="n" id="tForteN">Mente + Leitor</div></div>
+    <div class="tile"><div class="l">Sempre Banca</div><div class="v" id="tBanker">—</div><div class="n">régua de comparação</div></div>
+  </section>
+
+  <section class="card" id="lastCard">
+    <div class="card-head"><h3>Última mão</h3><span class="muted" style="font-size:.8rem" id="lastNote"></span></div>
+    <div class="last">
+      <div class="hs P" id="sideP"><div class="hs-h"><b>Player</b><span id="totP">—</span></div><div class="cards" id="cardsP"></div></div>
+      <div class="vs"><div class="w" id="lastWin">—</div><small id="lastRound"></small></div>
+      <div class="hs B" id="sideB"><div class="hs-h"><b>Banker</b><span id="totB">—</span></div><div class="cards" id="cardsB"></div></div>
+    </div>
+    <div class="shoebar"><div class="t"><span id="shoeTxt">Sapato</span><span id="shoeTxt2"></span></div><div class="b"><i id="shoeFill" style="width:0%"></i></div></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h3>Caminho da mesa</h3><span class="muted" style="font-size:.8rem" id="roadNote"></span>
+      <div class="seg roadtabs" id="roadSeg"><button type="button" data-v="big" class="on">Big Road</button><button type="button" data-v="bead">Bead Plate</button></div></div>
+    <div class="road-wrap" id="roadWrap"><div class="road" id="road"></div><div class="plate" id="plate" hidden></div></div>
+    <div style="margin-top:14px" class="strip" id="strip"></div>
+    <div class="legend"><span><i style="background:var(--banker)"></i>Banker</span><span><i style="background:var(--player)"></i>Player</span><span><i style="background:var(--tie)"></i>Empate</span><span><i style="background:transparent;box-shadow:0 0 0 2px var(--ok)"></i>bot acertou</span><span><i style="background:transparent;box-shadow:0 0 0 2px var(--bad)"></i>bot errou</span></div>
+  </section>
+
+  <section class="inside">
+    <div class="card">
+      <div class="card-head"><h3>Mente · quem está pesando</h3><span class="muted" style="font-size:.8rem" id="mindNote"></span></div>
+      <div id="xps" class="muted" style="font-size:.86rem">Aparece depois das primeiras mãos.</div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Leitor · o que a mesa faz</h3></div>
+      <div id="gauges"></div>
+      <div class="kv"><span>Leitura clássica</span><b id="kClassic">—</b></div>
+      <div class="kv"><span>Chance de empate</span><b id="kTie">—</b></div>
+      <div class="kv"><span>Teste do sapato</span><b id="kRand">—</b></div>
+      <div class="kv"><span>Sequência atual</span><b id="kStreak">—</b></div>
+    </div>
+  </section>
+
+  <details class="block" id="detLog">
+    <summary>Histórico de sinais <span class="pill" id="logCount">0</span></summary>
+    <div class="body">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+        <div class="seg" id="logSeg">
+          <button type="button" data-f="all" class="on">Tudo</button>
+          <button type="button" data-f="bets">Apostas</button>
+          <button type="button" data-f="ok">Acertos</button>
+          <button type="button" data-f="err">Erros</button>
+        </div>
+        <span class="grow" style="flex:1"></span>
+        <button class="btn btn-sm" id="btnReport" type="button">Copiar relatório</button>
+      </div>
+      <div style="overflow-x:auto"><table class="log"><thead><tr><th>#</th><th>Hora</th><th>Bot</th><th>Saiu</th><th>Resultado</th><th>Motivo</th></tr></thead><tbody id="logBody"></tbody></table></div>
+    </div>
+  </details>
+
+  <p class="warnbox">Baccarat é um jogo de sorte com margem fixa da casa (1,06% no Banker, 1,24% no Player). O bot não prevê cartas: ele mede se ESTA mesa foge do que as regras dariam e só aposta quando duas leituras independentes concordam. Num sapato honesto ele fica de fora quase sempre — e é isso que protege a sua banca. Jogue com limite.</p>
+</main>
+
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  'use strict';
+  if (!App.requireLogin()) return;
+  App.initTheme();
+  var $ = function (id) { return document.getElementById(id); };
+  var S = { id: null, data: null, busy: false, filter: 'all', lastKey: '' };
+  var NAME = { B: 'Banker', P: 'Player', T: 'Empate' };
+  var KEY = 'bs.session.' + App.user();
+  var esc = App.escapeHtml, pct = App.pct;
+
+  // ------------------------------------------------------------ mesas
+  async function loadTables(selectId) {
+    var list = (await App.api('GET', '/api/sessions')).sessions;
+    if (!list.length) {
+      var c = await App.api('POST', '/api/sessions', { label: 'Speed Baccarat 1' });
+      list = [{ id: c.id, label: 'Speed Baccarat 1', hands: 0 }];
+    }
+    var want = selectId || localStorage.getItem(KEY);
+    if (!list.some(function (t) { return t.id === want; })) want = list[0].id;
+    S.id = want; localStorage.setItem(KEY, want);
+    $('tablePick').innerHTML = list.map(function (t) {
+      return '<option value="' + esc(t.id) + '"' + (t.id === want ? ' selected' : '') + '>' + esc(t.label) + ' · ' + t.hands + ' mãos</option>';
+    }).join('');
+  }
+
+  // ------------------------------------------------------------ desenho
+  function render(d) {
+    S.data = d;
+    var s = d.session, p = d.pending, st = d.stats;
+    $('tableName').textContent = s.label;
+    document.title = s.label + ' · Baccarat Sinal';
+    $('shoePill').textContent = 'Sapato ' + String(s.shoeId).padStart(2, '0') + ' · ' + s.shoeHands + ' mãos';
+    $('handsPill').textContent = s.hands + ' mãos na mesa';
+    var opt = $('tablePick').querySelector('option[value="' + s.id + '"]');
+    if (opt) opt.textContent = s.label + ' · ' + s.hands + ' mãos';
+    $('ctB').textContent = d.shoeCounts.cB + ' no sapato';
+    $('ctP').textContent = d.shoeCounts.cP + ' no sapato';
+    $('ctT').textContent = d.shoeCounts.cT + ' no sapato';
+    renderSignal(p);
+    renderTiles(st);
+    renderRoad(d);
+    renderInside(d);
+    renderLast(d);
+    renderLive(d.coleta);
+    var stamp = s.hands + '|' + d.lastHandAt + '|' + st.total;
+    if ($('detLog').open && stamp !== S.logStamp) loadLog();
+    S.logStamp = stamp;
+    $('logCount').textContent = st.total + ' apostas';
+  }
+
+  function renderSignal(p) {
+    var sig = $('sig');
+    var cls = p.signal === 'B' || p.signal === 'P' ? 'is-' + p.signal : p.action === 'observar' ? 'is-watch' : p.action === 'pausa' ? 'is-pause' : 'is-N';
+    sig.className = 'sig ' + cls;
+    var key = cls + '|' + p.title;
+    if (key !== S.lastKey) { sig.classList.remove('pop'); void sig.offsetWidth; sig.classList.add('pop'); S.lastKey = key; }
+    var chip = $('sigChip');
+    chip.className = 'chip' + (p.tier && p.tier.label === 'FORTE' && p.signal !== 'N' ? ' gold' : '');
+    chip.textContent = p.signal !== 'N' && p.tier ? 'Apostar · ' + p.tier.label
+      : ({ aguardando: 'Aguardando', fora: 'Sem aposta', observar: 'Observar', pausa: 'Pausa' })[p.action] || '—';
+    $('sigWord').textContent = p.signal === 'N' ? ({ aguardando: 'Aguardando', fora: 'Fora', observar: 'Observar', pausa: 'Pausa' })[p.action] || 'Fora' : NAME[p.signal];
+    var sub = '';
+    if (p.signal !== 'N') sub = 'Retorno esperado ' + (p.ev >= 0 ? '+' : '') + (p.ev * 100).toFixed(1).replace('.', ',') + '% por aposta';
+    else if (p.action === 'observar') sub = 'Tendência ' + NAME[p.lean] + ' · ainda sem aposta';
+    else if (p.action === 'fora') sub = 'A mesa não mostra vantagem para nenhum lado';
+    else if (p.action === 'pausa') sub = 'Esperando ' + p.discipline.left + ' mão(s) depois de 3 erros';
+    else sub = 'Registre três resultados para a leitura começar';
+    $('sigSub').textContent = sub;
+    $('sigReason').textContent = p.reason;
+    var shown = p.p == null ? 0 : p.p;
+    // O anel vai de 45% (vazio) a 65% (cheio): é a faixa onde o baccarat vive.
+    var frac = p.p == null ? 0 : Math.max(0.04, Math.min(1, (shown - 0.45) / 0.2));
+    $('ringFg').style.strokeDashoffset = String(326.7 * (1 - frac));
+    $('ringVal').textContent = p.p == null ? '—' : pct(shown);
+    $('opMind').textContent = p.mind ? NAME[p.lean] + ' ' + pct(p.p) : '—';
+    $('opReader').textContent = !p.reader ? '—' : !p.reader.ready ? 'lendo…' : p.reader.side ? 'vê ' + NAME[p.reader.side] : 'calado (normal)';
+    $('opDisc').textContent = !p.discipline ? '—' : p.discipline.paused ? 'pausa · ' + p.discipline.left : p.discipline.errorStreak ? p.discipline.errorStreak + ' erro(s) seguido(s)' : 'em dia';
+  }
+
+  function renderTiles(st) {
+    $('tRate').textContent = st.rate;
+    $('tRateN').textContent = st.total ? st.ok + ' de ' + st.total + ' apostas' + (st.push ? ' · ' + st.push + ' empates' : '') : 'nenhuma aposta ainda';
+    var u = $('tUnits');
+    u.textContent = (st.units > 0 ? '+' : '') + String(st.units).replace('.', ',');
+    u.className = 'v' + (st.units > 0 ? ' up' : st.units < 0 ? ' down' : '');
+    $('tForte').textContent = st.forteRate;
+    $('tForteN').textContent = st.forteN ? st.forteN + ' apostas fortes' : 'Mente + Leitor';
+    $('tBanker').textContent = st.bankerRate;
+  }
+
+  function renderRoad(d) {
+    var road = $('road');
+    if (!d.road.length) { road.innerHTML = '<div class="road-empty">O caminho aparece aqui conforme você registra as mãos.</div>'; }
+    else {
+      road.innerHTML = d.road.map(function (col) {
+        var cells = col.cells.slice(0, 6).map(function (c, i) {
+          return '<div class="cell ' + c.r + (c.ties ? ' t' : '') + '" title="' + esc('Mão #' + c.n + ' · ' + NAME[c.r] + cardsText(c.cb, c.cp, c.tb, c.tp) + (c.ties ? ' · depois ' + c.ties + ' empate(s)' : '')) + '"></div>';
+        }).join('');
+        var more = col.cells.length > 6 ? '<div class="more">+' + (col.cells.length - 6) + '</div>' : '';
+        return '<div class="col">' + cells + more + '</div>';
+      }).join('');
+      var w = $('roadWrap'); w.scrollLeft = w.scrollWidth;
+    }
+    $('roadNote').textContent = d.pending.road ? d.pending.road.label : '';
+    // Últimas mãos lidas de hands (inclui a primeira da mesa e as cartas da coleta).
+    var lastN = d.hands.length ? d.hands[d.hands.length - 1].n : 0;
+    var grew = S.prevLastN != null && lastN > S.prevLastN; S.prevLastN = lastN;
+    $('plate').innerHTML = d.hands.slice(-72).map(function (h) { return '<span class="' + h.r + '" title="' + esc('Mão #' + h.n + cardsText(h.cards_banker, h.cards_player, h.total_banker, h.total_player)) + '">' + h.r + '</span>'; }).join('');
+    $('strip').innerHTML = d.hands.slice(-30).map(function (h, i, arr) {
+      var stt = h.signal;
+      var cls = stt === 'ACERTO' ? ' ok' : stt === 'ERRO' ? ' err' : '';
+      var tip = 'Mão #' + h.n + (h.round_id ? ' · rodada ' + h.round_id : '') + cardsText(h.cards_banker, h.cards_player, h.total_banker, h.total_player)
+        + (h.corrected ? ' · corrigida' : '') + (stt && stt !== 'NEUTRO' ? ' · bot ' + ({ ACERTO: 'acertou', ERRO: 'errou', PUSH: 'empate' })[stt] : '');
+      return '<span class="bead ' + h.r + cls + (grew && i === arr.length - 1 ? ' new' : '') + '" title="' + esc(tip) + '">' + h.r + '</span>';
+    }).join('');
+  }
+  // ------------------------------------------------------------ última mão + sapato
+  var SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
+  function cardHtml(c, third) {
+    if (!c) return '<div class="pc unk' + (third ? ' third' : '') + '"></div>';
+    var red = c[1] === 'H' || c[1] === 'D';
+    return '<div class="pc' + (red ? ' red' : '') + (third ? ' third' : '') + '" title="' + c + '"><span class="r">' + (c[0] === 'T' ? '10' : c[0]) + '</span><span class="s">' + SUIT[c[1]] + '</span></div>';
+  }
+  function renderLast(d) {
+    var h = d.hands.length ? d.hands[d.hands.length - 1] : null;
+    $('lastCard').hidden = !h;
+    if (!h) return;
+    var key = h.n + '|' + h.r;
+    var fresh = key !== S.lastHandKey; S.lastHandKey = key;
+    function side(id, cs, tot) {
+      if (!fresh) return;
+      $(id).innerHTML = cs && cs.length ? cs.map(function (c, i) { return cardHtml(c, i === 2); }).join('')
+        : '<span class="muted" style="font-size:.82rem">sem cartas (registro manual)</span>';
+    }
+    side('cardsP', h.cards_player); side('cardsB', h.cards_banker);
+    $('totP').textContent = h.total_player == null ? '—' : h.total_player;
+    $('totB').textContent = h.total_banker == null ? '—' : h.total_banker;
+    $('sideP').className = 'hs P' + (h.r === 'P' ? ' win P' : '');
+    $('sideB').className = 'hs B' + (h.r === 'B' ? ' win B' : '');
+    $('lastWin').textContent = h.r === 'T' ? 'Empate' : NAME[h.r] + ' vence';
+    $('lastRound').textContent = (h.round_id ? 'rodada ' + h.round_id : 'mão #' + h.n) + (h.corrected ? ' · corrigida' : '');
+    $('lastNote').textContent = h.result_at ? App.hhmm(h.result_at) : '';
+    var sc = d.shoeCards || { seen: 0, total: 416, handsWithout: 0 };
+    $('shoeFill').style.width = Math.min(100, sc.seen / sc.total * 100) + '%';
+    $('shoeTxt').textContent = 'Sapato ' + String(d.session.shoeId).padStart(2, '0') + ' · ' + sc.seen + ' de ' + sc.total + ' cartas vistas';
+    $('shoeTxt2').textContent = sc.handsWithout ? sc.handsWithout + ' mão(s) sem cartas' : '';
+  }
+  function renderLive(c) {
+    var chip = $('liveChip');
+    $('feedNote').hidden = !c;
+    if (!c) { chip.hidden = true; return; }
+    chip.hidden = false;
+    var off = c.conexao && !/^ok|conect/i.test(c.conexao);
+    chip.className = 'live ' + (off ? 'off' : c.atrasado ? 'late' : 'on');
+    $('liveTxt').textContent = off ? 'Coleta: ' + c.conexao : c.atrasado ? 'Coleta sem sinal' : 'Ao vivo' + (c.fase ? ' · ' + c.fase : '');
+    chip.title = 'Mesa ' + c.external_table_id + (c.atualizado_em ? ' · último contato ' + App.hhmm(c.atualizado_em) : '') + (c.lacunas ? ' · ' + c.lacunas + ' lacuna(s)' : '');
+  }
+
+  function cardsText(cb, cp, tb, tp) {
+    if (!cb && !cp && tb == null && tp == null) return '';
+    var side = function (nm, cs, t) { return nm + ' ' + (cs && cs.length ? cs.join(' ') : '?') + (t != null ? ' (' + t + ')' : ''); };
+    return ' · ' + side('Banker', cb, tb) + ' | ' + side('Player', cp, tp);
+  }
+
+  function renderInside(d) {
+    var p = d.pending;
+    if (p.mind) {
+      $('mindNote').textContent = Math.round(p.mind.mesaTrust * 100) + '% do peso vem desta mesa';
+      $('xps').className = '';
+      $('xps').innerHTML = p.mind.experts.slice().sort(function (a, b) { return b.weight - a.weight; }).map(function (e) {
+        var side = e.pB >= 0.5 ? 'B ' + pct(e.pB) : 'P ' + pct(1 - e.pB);
+        return '<div class="xp"><span class="lab" title="' + esc(e.label) + '">' + esc(e.label) + '</span><span class="w">' + Math.round(e.weight * 100) + '%</span><span class="side">' + side + '</span>'
+          + '<div class="bar"><i style="width:' + Math.max(2, Math.round(e.weight * 100)) + '%"></i></div></div>';
+      }).join('');
+    } else { $('xps').className = 'muted'; $('xps').textContent = 'Aparece depois das primeiras mãos.'; }
+
+    var r = p.reader, g = '';
+    if (r && r.bias) {
+      g += gauge('Lado', 'Player', 'Banker', r.bias.z, r.bias.significant,
+        Math.round(r.bias.share * 100) + '% Banker em ' + r.bias.n + ' mãos', '');
+      g += gauge('Ritmo', 'alterna', 'repete', r.rhythm.z, r.rhythm.significant,
+        r.rhythm.rate == null ? '—' : Math.round(r.rhythm.rate * 100) + '% de repetições', 'rh');
+    } else g = '<p class="muted" style="font-size:.86rem;margin:4px 0 12px">O Leitor começa a medir com 12 mãos no sapato.</p>';
+    $('gauges').innerHTML = g;
+    $('kClassic').textContent = p.classic && p.classic.label ? p.classic.label : '—';
+    $('kTie').textContent = pct(p.tie.pct) + ' (compensa acima de 11,1%)';
+    var rv = d.randomness;
+    $('kRand').textContent = rv ? (rv.result === 'normal' ? 'normal' : rv.result === 'bias_banker' ? 'viés Banker' : 'viés Player') + ' · ' + rv.bPct + ' Banker' : 'precisa de 30 mãos';
+    $('kStreak').textContent = d.session.streak;
+  }
+  function gauge(title, left, right, z, sig, note, cls) {
+    var pos = Math.max(2, Math.min(98, 50 + z * 10)); // z=±2 cai na borda da zona tracejada
+    return '<div class="gauge"><div class="top"><b>' + title + '</b><span class="' + (sig ? '' : 'muted') + '">' + esc(note) + (sig ? ' · significativo' : '') + '</span></div>'
+      + '<div class="track ' + cls + '"><div class="zone"></div><div class="mk" style="left:' + pos + '%"></div></div>'
+      + '<div class="ends"><span>' + left + '</span><span>normal</span><span>' + right + '</span></div></div>';
+  }
+
+  // ------------------------------------------------------------ histórico
+  async function loadLog() {
+    var d = await App.api('GET', '/api/sessions/' + S.id + '/logs?filter=' + S.filter + '&limit=200');
+    $('logBody').innerHTML = d.rows.length ? d.rows.map(function (r) {
+      var bot = r.signal === 'N' ? '<span class="muted">' + esc(r.conf_label || 'fora') + '</span>' : '<b>' + NAME[r.signal] + '</b>' + (r.tier === 'alta' ? ' <span class="pill pill-gold">forte</span>' : '');
+      return '<tr><td>' + (r.hand_n + 1) + '</td><td>' + App.hhmm(r.ts) + '</td><td>' + bot + '</td><td>' + NAME[r.real_result] + '</td>'
+        + '<td class="st-' + r.status + '">' + ({ ACERTO: 'acertou', ERRO: 'errou', PUSH: 'empate', NEUTRO: '—' })[r.status] + '</td><td class="why">' + esc(r.reason || '') + '</td></tr>';
+    }).join('') : '<tr><td colspan="6" class="muted">Nada aqui ainda.</td></tr>';
+  }
+  $('detLog').addEventListener('toggle', function () { if ($('detLog').open) loadLog(); });
+  $('logSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    S.filter = b.dataset.f;
+    [].forEach.call($('logSeg').children, function (x) { x.classList.toggle('on', x === b); });
+    loadLog();
+  });
+  $('btnReport').addEventListener('click', async function () {
+    var txt = await App.apiText('/api/sessions/' + S.id + '/report');
+    try { await navigator.clipboard.writeText(txt); App.toast('Relatório copiado'); }
+    catch (e) { var w = window.open('', '_blank'); if (w) { w.document.body.innerText = txt; } }
+  });
+
+  // ------------------------------------------------------------ ações
+  async function act(fn, msg) {
+    if (S.busy) return;
+    S.busy = true; S.ver = (S.ver || 0) + 1;
+    ['kB', 'kP', 'kT'].forEach(function (k) { $(k).disabled = true; });
+    try { render(await fn()); if (msg) App.toast(msg); }
+    catch (e) { App.toast(e.message, 'bad'); }
+    finally { S.busy = false; ['kB', 'kP', 'kT'].forEach(function (k) { $(k).disabled = false; }); }
+  }
+  var post = function (path, body) { return function () { return App.api('POST', '/api/sessions/' + S.id + path, body); }; };
+  function hand(r) { act(post('/hand', { result: r })); if (navigator.vibrate) navigator.vibrate(12); }
+  $('kB').onclick = function () { hand('B'); };
+  $('kP').onclick = function () { hand('P'); };
+  $('kT').onclick = function () { hand('T'); };
+  $('btnUndo').onclick = function () { act(post('/undo'), 'Última mão desfeita'); };
+  $('btnShoe').onclick = function () { act(post('/newshoe'), 'Sapato novo: a leitura recomeça'); };
+  $('btnShuffle').onclick = function () { act(post('/shuffle'), 'Embaralhou: a leitura recomeça'); };
+  $('btnDealer').onclick = function () { act(post('/dealer'), 'Troca de dealer registrada'); };
+  $('btnDemo').onclick = function () { if (confirm('Carregar a demonstração apaga as mãos desta mesa. Continuar?')) act(post('/demo'), 'Demonstração carregada'); };
+  $('btnClear').onclick = function () { if (confirm('Apagar todas as mãos desta mesa?')) act(post('/clear'), 'Mesa limpa'); };
+  $('btnSeq').onclick = function () {
+    var t = $('seq').value.trim(); if (!t) return;
+    act(post('/sequence', { text: t }), 'Sequência adicionada').then(function () { if (!S.busy) $('seq').value = ''; });
+  };
+  $('seq').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('btnSeq').click(); } });
+  $('btnRename').onclick = async function () {
+    var n = prompt('Nome da mesa', S.data ? S.data.session.label : ''); if (!n || !n.trim()) return;
+    await act(post('/rename', { label: n.trim() }), 'Mesa renomeada'); await loadTables(S.id);
+  };
+  $('btnNewTable').onclick = async function () {
+    var n = prompt('Nome da nova mesa', 'Speed Baccarat 1'); if (!n || !n.trim()) return;
+    try { var c = await App.api('POST', '/api/sessions', { label: n.trim() }); await loadTables(c.id); await refresh(); startLive(); App.toast('Mesa criada'); }
+    catch (e) { App.toast(e.message, 'bad'); }
+  };
+  $('btnDelete').onclick = async function () {
+    if (!confirm('Apagar esta mesa de vez? As mãos e o histórico dela somem.')) return;
+    try { await App.api('DELETE', '/api/sessions/' + S.id); localStorage.removeItem(KEY); await loadTables(); await refresh(); startLive(); App.toast('Mesa apagada'); }
+    catch (e) { App.toast(e.message, 'bad'); }
+  };
+  $('tablePick').onchange = async function () { S.ver = (S.ver || 0) + 1; S.id = this.value; localStorage.setItem(KEY, S.id); S.lastKey = ''; S.prevLastN = null; S.lastHandKey = ''; await refresh(); startLive(); };
+
+  document.addEventListener('keydown', function (e) {
+    if (e.target.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
+    var k = e.key.toUpperCase();
+    if (k === 'B' || k === 'P' || k === 'T') { e.preventDefault(); hand(k); }
+    else if (e.key === 'Backspace') { e.preventDefault(); $('btnUndo').click(); }
+  });
+
+  async function refresh() { render(await App.api('GET', '/api/sessions/' + S.id)); }
+
+  // ------------------------------------------------------------ ao vivo (SSE)
+  // A mesa abre um stream: cada mão (da coleta ou de outra aba) chega pronta e
+  // a tela redesenha. Fecha com a aba escondida. Depois de 3 erros seguidos
+  // cai para polling de 3 s e tenta o stream de novo a cada minuto.
+  var LIVE = { es: null, errors: 0, poll: null, retry: null };
+  function onState(ev) {
+    try { var d = JSON.parse(ev.data); if (d.session && d.session.id === S.id && !S.busy) render(d); } catch (e) { /* ignora evento quebrado */ }
+  }
+  function onStatus(ev) {
+    try { var d = JSON.parse(ev.data); if (S.data) { S.data.coleta = d.coleta; renderLive(d.coleta); } } catch (e) { /* idem */ }
+  }
+  function stopLive() {
+    if (LIVE.es) { LIVE.es.close(); LIVE.es = null; }
+    if (LIVE.poll) { clearInterval(LIVE.poll); LIVE.poll = null; }
+    if (LIVE.retry) { clearTimeout(LIVE.retry); LIVE.retry = null; }
+  }
+  function startPolling() {
+    if (LIVE.poll) return;
+    LIVE.poll = setInterval(async function () {
+      if (document.hidden || S.busy || !S.id) return;
+      var ver = S.ver, id = S.id;
+      try { var d = await App.api('GET', '/api/sessions/' + id); if (ver === S.ver && id === S.id) render(d); } catch (e) { /* próximo ciclo */ }
+    }, 3000);
+    LIVE.retry = setTimeout(function () { LIVE.errors = 0; stopLive(); startLive(); }, 60000);
+  }
+  async function startLive() {
+    stopLive();
+    if (document.hidden || !S.id || !window.EventSource) { if (!window.EventSource) startPolling(); return; }
+    var id = S.id, t;
+    try { t = (await App.api('POST', '/api/sessions/' + id + '/stream-ticket')).ticket; }
+    catch (e) { LIVE.errors++; if (LIVE.errors >= 3) startPolling(); else LIVE.retry = setTimeout(startLive, 2000); return; }
+    if (id !== S.id || document.hidden) return;
+    var es = new EventSource('/api/sessions/' + encodeURIComponent(id) + '/stream?t=' + encodeURIComponent(t));
+    LIVE.es = es;
+    es.addEventListener('hand', onState);
+    es.addEventListener('shoe', onState);
+    es.addEventListener('status', onStatus);
+    es.onopen = function () { LIVE.errors = 0; };
+    es.onerror = function () {
+      // O bilhete vale 2 minutos: a reconexão automática do navegador falharia.
+      // Fecha e reabre com bilhete novo; 3 falhas seguidas → polling.
+      es.close(); if (LIVE.es === es) LIVE.es = null;
+      LIVE.errors++;
+      if (LIVE.errors >= 3) startPolling();
+      else LIVE.retry = setTimeout(startLive, 1500);
+    };
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { stopLive(); return; }
+    if (S.id) { refresh().catch(function () {}); LIVE.errors = 0; startLive(); }
+  });
+
+  $('roadSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    [].forEach.call($('roadSeg').children, function (x) { x.classList.toggle('on', x === b); });
+    var bead = b.dataset.v === 'bead';
+    $('road').hidden = bead; $('plate').hidden = !bead;
+    var w = $('roadWrap'); w.scrollLeft = w.scrollWidth;
+  });
+
+  (async function start() {
+    try { await App.mountHeader('/index.html'); await loadTables(); await refresh(); startLive(); }
+    catch (e) { App.toast(e.message, 'bad'); }
+  })();
+})();
+</script>
+</body>
+</html>

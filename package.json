@@ -1,0 +1,17 @@
+{
+  "name": "baccarat-sinal",
+  "version": "4.0.0",
+  "private": true,
+  "description": "Baccarat Sinal v4 — bot único para o Speed Baccarat 1. Node puro, sem dependências.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "dev": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server.js",
+    "test": "node --disable-warning=ExperimentalWarning tests/bot.test.js && node --disable-warning=ExperimentalWarning tests/platform.test.js && node --disable-warning=ExperimentalWarning tests/ingest.test.js",
+    "test:security": "bash tests/security-test.sh",
+    "backtest": "node tests/backtest.js 300"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

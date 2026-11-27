@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administração · Baccarat Sinal</title>
+<link rel="stylesheet" href="/assets/theme.css">
+<style>
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:20px; overflow-x:auto; }
+  .tabs button {
+    appearance:none; border:none; background:transparent; cursor:pointer;
+    padding:11px 16px; font-family:var(--font-ui); font-size:.9rem; font-weight:550;
+    color:var(--muted); border-bottom:2px solid transparent; white-space:nowrap;
+  }
+  .tabs button:hover { color:var(--ink); }
+  .tabs button.on { color:var(--accent); border-bottom-color:var(--accent); }
+  .pane { display:none; } .pane.on { display:block; }
+
+  .q-row, .u-row { display:grid; grid-template-columns:34px 1fr auto auto; gap:13px; align-items:center; padding:13px 0; border-bottom:1px solid var(--line-soft); }
+  .q-row:last-child, .u-row:last-child { border-bottom:none; }
+  .q-row b, .u-row b { font-size:.92rem; }
+  .q-row span, .u-row span { font-size:.76rem; color:var(--muted); }
+
+  .flag { border:1px solid color-mix(in srgb, var(--warn) 34%, var(--line)); background:color-mix(in srgb, var(--warn) 7%, var(--surface)); border-radius:var(--r-md); padding:16px 18px; margin-bottom:12px; }
+  .flag.done { border-color:var(--line); background:var(--surface-2); opacity:.72; }
+  .flag h4 { margin:0 0 5px; font-size:.95rem; font-family:var(--font-ui); }
+  .flag p { margin:0 0 12px; font-size:.84rem; color:var(--ink-2); line-height:1.55; }
+  .flag .acts { display:flex; gap:8px; flex-wrap:wrap; }
+
+  .block-card { border:1px solid var(--line); border-radius:var(--r-md); margin-bottom:12px; background:var(--surface); }
+  .block-card > summary { cursor:pointer; padding:14px 17px; list-style:none; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .block-card > summary::-webkit-details-marker { display:none; }
+  .block-card > div { padding:0 17px 17px; }
+</style>
+</head>
+<body>
+
+<header class="masthead" id="masthead"></header>
+
+<div class="shell">
+  <div style="margin:24px 0 18px">
+    <h1>Administração</h1>
+    <p class="muted" style="margin:6px 0 0">Alertas de integridade, usuários e registro de jogadas.</p>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button data-p="flags" class="on">Alertas</button>
+    <button data-p="users">Usuários</button>
+    <button data-p="logs">Registro por usuário</button>
+    <button data-p="ingest">Coleta automática</button>
+  </div>
+
+  <div class="pane on" id="p-flags">
+    <div class="card">
+      <div class="card-head"><h2>Alertas do anti-cheat</h2></div>
+      <p class="muted" style="margin-top:0;font-size:.86rem">
+        O anti-cheat nunca bane e nunca age sozinho. Ele só avisa quando um mesmo jogador registra trinta mãos seguidas, uma a uma,
+        com mediana de intervalo abaixo de três segundos e meio — ritmo que nenhuma mesa real entrega. Reposição em lote pelo campo
+        de sequência é ignorada de propósito, porque repor rodadas atrasadas de uma vez é uso legítimo e não pode marcar ninguém.
+      </p>
+      <div id="flagsBox"></div>
+    </div>
+  </div>
+
+  <div class="pane" id="p-users">
+    <div class="card"><div class="card-head"><h2>Contas</h2></div><div id="usersBox"></div></div>
+  </div>
+
+  <div class="pane" id="p-ingest">
+    <div class="card">
+      <div class="card-head"><h2>Coleta automática</h2><span class="pill" id="ingOn">—</span></div>
+      <p class="muted" style="margin-top:0;font-size:.86rem">Liga a mesa real do provedor (o <code>table_id</code> que o coletor envia) a uma mesa do site. As mãos chegam por <code>/api/ingest/*</code> com o header <code>X-Ingest-Key</code>.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:14px">
+        <label class="field" style="flex:1 1 180px"><span>table_id do coletor</span><input id="ingExt" placeholder="ex.: 1001" autocomplete="off"></label>
+        <label class="field" style="flex:2 1 240px"><span>Mesa do site</span><select id="ingSess"></select></label>
+        <button class="btn btn-primary" id="ingSave" type="button">Ligar</button>
+      </div>
+      <div style="overflow-x:auto"><table class="data"><thead><tr><th>table_id</th><th>Mesa do site</th><th>Mãos</th><th>Última rodada</th><th>Coletor</th><th></th></tr></thead><tbody id="ingRows"></tbody></table></div>
+    </div>
+    <div class="card"><div class="card-head"><h2>Eventos recentes</h2></div><div style="overflow-x:auto"><table class="data"><tbody id="ingEvents"></tbody></table></div></div>
+  </div>
+
+  <div class="pane" id="p-logs">
+    <div class="card">
+      <div class="card-head"><h2>Registro por usuário</h2></div>
+      <label class="field" style="max-width:280px;margin-bottom:18px"><span>Usuário</span>
+        <select id="logUser"></select>
+      </label>
+      <div id="logsBox"></div>
+    </div>
+  </div>
+</div>
+
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  'use strict';
+  if (!App.requireLogin()) return;
+  App.initTheme();
+  var $ = function (i) { return document.getElementById(i); };
+  var data = null;
+
+  document.querySelectorAll('#tabs button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#tabs button').forEach(function (x) { x.classList.remove('on'); });
+      document.querySelectorAll('.pane').forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      $('p-' + b.dataset.p).classList.add('on');
+    });
+  });
+
+  // ------------------------------------------------------------ coleta
+  var ING = null;
+  async function loadIngest() {
+    ING = await App.api('GET', '/api/admin/ingest');
+    var e = App.escapeHtml;
+    $('ingOn').textContent = ING.ligada ? 'INGEST_TOKEN configurado' : 'desligada: falta INGEST_TOKEN';
+    $('ingOn').className = 'pill ' + (ING.ligada ? 'pill-ok' : 'pill-bad');
+    var label = {}; ING.mesas.forEach(function (m) { label[m.id] = m.label + ' · ' + m.created_by; });
+    $('ingSess').innerHTML = ING.mesas.map(function (m) { return '<option value="' + e(m.id) + '">' + e(m.label) + ' — ' + e(m.created_by || '?') + ' (' + m.maos + ' mãos)</option>'; }).join('');
+    $('ingRows').innerHTML = ING.mapeamento.length ? ING.mapeamento.map(function (t) {
+      var st = t.status;
+      var saude = !st ? '<span class="muted">sem contato</span>' : e(st.conexao || '—') + ' · ' + e(st.fase || '—') + ' · ' + App.timeAgo(st.atualizado_em)
+        + (st.lacunas ? ' · <span class="pill pill-warn">' + st.lacunas + ' lacuna(s)</span>' : '');
+      return '<tr><td><b>' + e(t.external_table_id) + '</b>' + (t.enabled ? '' : ' <span class="pill">desligada</span>') + '</td><td>' + e(label[t.session_id] || t.session_id) + '</td>'
+        + '<td class="num">' + (t.maos == null ? '—' : t.maos) + '</td><td>' + (t.ultima_rodada ? e(t.ultima_rodada.round_id) + ' · ' + t.ultima_rodada.result : '—') + '</td><td>' + saude + '</td>'
+        + '<td style="white-space:nowrap"><button class="btn btn-sm" data-tog="' + e(t.external_table_id) + '" data-sess="' + e(t.session_id) + '" data-en="' + (t.enabled ? 1 : 0) + '">' + (t.enabled ? 'Desligar' : 'Ligar') + '</button> '
+        + '<button class="btn btn-sm btn-ghost" data-del="' + e(t.external_table_id) + '">Remover</button></td></tr>';
+    }).join('') : '<tr><td colspan="6" class="muted">Nenhuma mesa ligada ainda.</td></tr>';
+    $('ingEvents').innerHTML = ING.eventos.length ? ING.eventos.map(function (v) {
+      return '<tr><td class="num">' + App.hhmm(v.em) + '</td><td><b>' + e(v.tipo) + '</b></td><td>' + e(v.external_table_id || '') + '</td><td class="muted" style="font-size:.8rem">' + e((v.dados || '').slice(0, 160)) + '</td></tr>';
+    }).join('') : '<tr><td class="muted">Nada ainda.</td></tr>';
+    $('ingRows').querySelectorAll('[data-tog]').forEach(function (b) {
+      b.onclick = function () { saveMap({ external_table_id: b.dataset.tog, session_id: b.dataset.sess, enabled: b.dataset.en !== '1' }); };
+    });
+    $('ingRows').querySelectorAll('[data-del]').forEach(function (b) {
+      b.onclick = function () { if (confirm('Remover o vínculo de ' + b.dataset.del + '? As mãos já gravadas ficam.')) saveMap({ external_table_id: b.dataset.del, remove: true }); };
+    });
+  }
+  async function saveMap(body) {
+    try { await App.api('POST', '/api/admin/ingest', body); App.toast('Coleta atualizada'); await loadIngest(); }
+    catch (err) { App.toast(err.message, 'bad'); }
+  }
+  $('ingSave').onclick = function () {
+    var ext = $('ingExt').value.trim(); if (!ext) return App.toast('Informe o table_id', 'bad');
+    saveMap({ external_table_id: ext, session_id: $('ingSess').value }).then(function () { $('ingExt').value = ''; });
+  };
+
+  async function load() {
+    loadIngest().catch(function (err) { App.toast(err.message, 'bad'); });
+    data = await App.api('GET', '/api/admin/overview');
+    renderFlags(); renderUsers(); fillUserSelect();
+  }
+
+  function renderFlags() {
+    var box = $('flagsBox');
+    if (!data.flags.length) { box.innerHTML = '<p class="muted">Nenhum alerta registrado.</p>'; return; }
+    box.innerHTML = data.flags.map(function (f) {
+      return '<div class="flag' + (f.reviewed ? ' done' : '') + '">'
+        + '<h4>' + App.escapeHtml(f.user) + ' · ' + App.escapeHtml(f.reason.replace(/_/g, ' ').toLowerCase()) + '</h4>'
+        + '<p>' + App.escapeHtml(f.detail || '') + '<br><span class="muted">Mesa ' + App.escapeHtml(f.sessionId)
+        + ' · há ' + App.timeAgo(f.ts) + (f.purged ? ' · já removida do ranking' : '') + '</span></p>'
+        + '<div class="acts">'
+        + (f.reviewed ? '<span class="pill">já revisado</span>' : '<button class="btn btn-sm" data-review="' + f.id + '">Marcar como revisado</button>')
+        + (f.purged ? '' : '<button class="btn btn-sm" data-purge="' + f.id + '">Tirar do ranking</button>')
+        + '</div></div>';
+    }).join('');
+
+    box.querySelectorAll('[data-review]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        await App.api('POST', '/api/admin/flags/' + b.dataset.review + '/review');
+        App.toast('Alerta marcado como revisado'); load();
+      });
+    });
+    box.querySelectorAll('[data-purge]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        if (!confirm('Tirar esta mesa do ranking?\n\nAs mãos continuam registradas na mesa do jogador — elas só deixam de contar no ranking.')) return;
+        var r = await App.api('POST', '/api/admin/flags/' + b.dataset.purge + '/purge');
+        App.toast(r.revertedHands + ' mãos retiradas do ranking');
+        load();
+      });
+    });
+  }
+
+  function renderUsers() {
+    $('usersBox').innerHTML = data.users.map(function (u) {
+      var r = data.ranking.find(function (x) { return x.user === u.user; });
+      return '<div class="u-row">' + App.avatarHtml(u.profile)
+        + '<div><b>' + App.escapeHtml(u.profile.displayName) + '</b><span>' + App.escapeHtml(u.user) + '</span></div>'
+        + '<span class="pill' + (u.role === 'admin' ? ' pill-gold' : '') + '">' + (u.role === 'admin' ? 'administrador' : 'jogador') + '</span>'
+        + '<div style="text-align:right"><b>' + (r ? r.hands.toLocaleString('pt-BR') : '0') + '</b><span>mãos</span></div>'
+        + '</div>';
+    }).join('');
+  }
+
+  function fillUserSelect() {
+    var sel = $('logUser');
+    sel.innerHTML = data.users.map(function (u) {
+      return '<option value="' + u.user + '">' + App.escapeHtml(u.profile.displayName) + ' (' + u.user + ')</option>';
+    }).join('');
+    sel.onchange = function () { loadLogs(sel.value); };
+    if (data.users.length) loadLogs(data.users[0].user);
+  }
+
+  var MODE = { bot: 'Bot', human: 'Bot antigo (exclusivo)' };
+  async function loadLogs(user) {
+    var box = $('logsBox');
+    box.innerHTML = '<p class="muted">Carregando…</p>';
+    var d = await App.api('GET', '/api/admin/logs/' + encodeURIComponent(user));
+    if (!d.blocks.length) { box.innerHTML = '<p class="muted">Este usuário ainda não registrou nada.</p>'; return; }
+    box.innerHTML = d.blocks.map(function (b) {
+      return '<details class="block-card">'
+        + '<summary>'
+        + '<b>Mesa ' + App.escapeHtml(b.sessionId.slice(0, 8)) + '</b>'
+        + '<span class="pill">' + b.hands + ' mãos</span>'
+        + '<span class="pill">acerto ' + (b.botAccuracy != null ? App.pct(b.botAccuracy, 0) : '—') + '</span>'
+        + '<div class="spacer"></div>'
+        + '<span class="muted" style="font-size:.78rem">até ' + App.hhmm(b.to) + '</span>'
+        + '</summary>'
+        + '<div><div style="overflow-x:auto"><table class="data"><thead><tr><th>Mão</th><th>Modo</th><th>Sinal</th><th>Saiu</th><th>Resultado</th><th>Hora</th></tr></thead><tbody>'
+        + b.rows.slice(0, 120).map(function (r) {
+          var st = r.status === 'ACERTO' ? '<span class="pill pill-ok">acerto</span>'
+            : r.status === 'ERRO' ? '<span class="pill pill-bad">erro</span>' : '<span class="pill">neutro</span>';
+          return '<tr><td class="num">' + r.handN + '</td><td>' + (MODE[r.mode] || r.mode) + '</td>'
+            + '<td>' + (r.signal || '—') + '</td><td>' + (r.real || '—') + '</td><td>' + st + '</td>'
+            + '<td class="num">' + App.hhmm(r.ts) + '</td></tr>';
+        }).join('')
+        + '</tbody></table></div></div></details>';
+    }).join('');
+  }
+
+  (async function () {
+    var p = await App.mountHeader('/admin.html');
+    if (!p || p.role !== 'admin') { document.querySelector('.shell').innerHTML = '<div class="card" style="margin-top:40px"><h2>Acesso restrito</h2><p class="muted">Esta área é só do administrador.</p><a class="btn" href="/index.html">Voltar para a mesa</a></div>'; return; }
+    await load();
+    setInterval(function () { if (!document.hidden) load(); }, 30000);
+  })().catch(function (e) { App.toast(e.message, 'bad'); });
+})();
+</script>
+</body>
+</html>
